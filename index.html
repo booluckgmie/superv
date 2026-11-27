@@ -5921,6 +5921,12 @@ function vaVendorView(R) {
   const soon = good.filter(o => ['Bidding', 'Pre-Tendering', 'Tender Plan Approval'].includes(o.stage));
   const thinTags = new Set(R.caps.filter(c => c.cls === 'warn').map(c => c.label));
   const more = open.filter(o => o.score < 55 && o.score >= 35 && (o.score >= 45 || o.tags.some(t => thinTags.has(t)))).length;
+  // potential contracts (fit now + within reach) split by when the buyer plans to act
+  const pot = open.filter(o => o.score >= 55 || (o.score < 55 && o.score >= 35 && (o.score >= 45 || o.tags.some(t => thinTags.has(t)))));
+  const hz = { short: 0, mid: 0, long: 0 };
+  const addM = n => { const [y, m, d] = today.split('-').map(Number), t = new Date(Date.UTC(y, m - 1 + n, d)); return t.toISOString().slice(0, 10); };
+  const c3 = addM(3), c9 = addM(9);
+  pot.forEach(o => { const d = o.tgtIso; hz[!d || d > c9 ? 'long' : d > c3 ? 'mid' : 'short']++; });
   const by = Object.fromEntries(R.checks.map(c => [c.id, c]));
   const todo = [], add = (when, text) => todo.push({ when, text });
   const NOW = 'Now', Q = 'Next 3 months', L = 'Later this year or next';
@@ -5959,7 +5965,7 @@ function vaVendorView(R) {
   if (st.length) read.push('In your favour: ' + (st.length < 2 ? st[0] : st.slice(0, 5).slice(0, -1).join(', ') + ' and ' + st.slice(0, 5).slice(-1)[0]) + '.');
   if (sup && sup.directShare <= 40) read.push('Most of your listed work came through other contractors. A few direct awards would strengthen your own record.');
   return { read: read.map(x => x.replace(/ are /g, ' are ').replace(/\bwe have\b/g, 'we\'ve').replace(/\byou are\b/g, 'you\'re').replace(/\bis holding\b/g, 'is holding').replace(/\bwhat is\b/gi, m => m[0] === 'W' ? 'What\'s' : 'what\'s')), itemsNow: todo.filter(t => t.when === NOW).length, items: todo.length, good: good.length, close: close.length, soon: soon.length, more, readiness: R.readiness, band: vaBand(R.readiness),
-    ranges: { good: vaRange(good.length), close: vaRange(close.length), soon: vaRange(soon.length), more: vaRange(more) }, todo: todo.slice(0, 7) };
+    ranges: { good: vaRange(good.length), close: vaRange(close.length), soon: vaRange(soon.length), more: vaRange(more) }, horizon: { short: vaRange(hz.short), mid: vaRange(hz.mid), long: vaRange(hz.long), raw: hz, total: vaRange(pot.length) }, todo: todo.slice(0, 7) };
 }
 
 /* ───────── tiering pathway ───────── */
@@ -6262,6 +6268,7 @@ function vaVendorHtml(R) {
     <div class="va-sub">An evaluator's note, prepared ${vaFmtDate(R.today)} from the documents you sent us. It\'s a guide, not a promise.</div></div>
     <div class="va-tools no-print"><button type="button" class="filter-btn active" onclick="vaPdf()"><i class="fa-solid fa-file-pdf"></i>&nbsp; Download PDF</button><button type="button" class="filter-btn" onclick="vaReset()"><i class="fa-solid fa-rotate-left"></i>&nbsp; New analysis</button></div></div>
     <div class="va-kpis">${v.band ? vaKpi('Readiness', v.band + '/100', word) : ''}${vaKpi('You can go for now', v.ranges.good, 'open tenders that fit')}${vaKpi('Very close fit', v.ranges.close, 'suit you especially well')}${vaKpi('Already moving', v.ranges.soon, 'in bidding or pre-tender')}${vaKpi('Within reach next', v.ranges.more, 'after a few fixes')}${vaKpi('Items to sort', v.items, v.itemsNow + ' due now')}</div>
+    <section class="va-card"><h3>Potential contracts, by timing</h3><div class="va-kpis">${vaKpi('Short term', v.horizon.short, 'buyer targets within about 3 months')}${vaKpi('Mid term', v.horizon.mid, 'about 3 to 9 months out')}${vaKpi('Long term', v.horizon.long, 'more than 9 months out, or no date yet')}</div><p class="va-muted">Together about ${v.horizon.total} open tenders that fit now or could once the items below are sorted. Timing follows the buyer's own target dates, which often move.</p></section>
     <section class="va-card"><h3>Our read</h3><ul class="va-bul">${v.read.map(x => `<li>${vaT(x)}</li>`).join('')}</ul></section>
     <section class="va-card"><h3>What we'd want sorted first</h3>${todo || '<p class="va-muted">Nothing urgent came up.</p>'}</section>
     <p class="va-vnote">Numbers are ranges on purpose. They count open tenders in the current plan that match what\'s in your documents. Contract values aren\'t included, and a good fit isn\'t an award. Check each tender\'s own requirements before you bid.</p>`;
