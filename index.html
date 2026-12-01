@@ -5658,7 +5658,7 @@ function vaLandscapeSvg(C) {
   const jy = n => n <= 0 ? (rnd() - .5) * 26 : 0;
   const xt = sx(40), yt = sy(3);
   let s = `<svg class="va-qsvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="All SWEC codes by market spend and upcoming activity, with the company's codes highlighted">`;
-  s += `<rect class="qb" x="${L}" y="${T}" width="${pw}" height="${ph}"/><rect class="qg" x="${xt}" y="${T}" width="${L + pw - xt}" height="${yt - T}"/>`;
+  s += `<rect class="qb" x="${L}" y="${T}" width="${pw}" height="${ph}"/><rect class="qg" x="${L}" y="${yt}" width="${xt - L}" height="${T + ph - yt}"/>`;
   s += `<line class="ql" x1="${xt}" y1="${T}" x2="${xt}" y2="${T + ph}"/><line class="ql" x1="${L}" y1="${yt}" x2="${L + pw}" y2="${yt}"/>`;
   const lb = (x, y, t, a) => `<text class="qt" x="${x}" y="${y}" text-anchor="${a || 'start'}">${t}</text>`;
   s += lb(L + 10, T + 24, 'Active, smaller spend') + lb(L + pw - 10, T + 24, 'Big spend and active', 'end') + lb(L + 10, T + ph - 50, 'Niche') + lb(L + pw - 10, T + ph - 50, 'Big spend, quiet', 'end');
@@ -5676,8 +5676,8 @@ function vaWhereHtml(R) {
     h += `<div class="va-chartblock"><h4>Readiness against market reach</h4>${vaQuadrantSvg(C)}<p class="va-muted">Readiness ${C.readiness} out of 100; about ${Math.round(C.reach)}% of the ${vaN(C.mkt)} open tenders suit the company now or soon (${vaN(C.pot)}). Dashed lines are rules of thumb: 70 for readiness and 10% for reach. The ready zone is shaded.</p></div>`;
   }
   if (C.codes) {
-    const mine = C.codes.filter(x => x.mine), big = mine.filter(x => x.s >= 40 && x.n >= 3).length;
-    h += `<div class="va-chartblock"><h4>Registered codes against the whole register</h4>${vaLandscapeSvg(C)}<p class="va-muted"><span class="va-key m"></span>The company's codes (${mine.length}) <span class="va-key o"></span>All other codes (${C.codes.length - mine.length}). ${big} of ${mine.length} sit in the big-spend, active corner (spend of RM 40m or more, three or more upcoming activities). Upcoming activity comes from the Sabah outlook only, so codes at zero have no planned Sabah activity, which is not the same as no demand elsewhere. ${C.mapped} of ${C.tot} registered codes matched the register. Hover a dot for its code name.</p></div>`;
+    const mine = C.codes.filter(x => x.mine), niche = mine.filter(x => x.s < 40 && x.n < 3).length;
+    h += `<div class="va-chartblock"><h4>Registered codes against the whole register</h4>${vaLandscapeSvg(C)}<p class="va-muted"><span class="va-key m"></span>The company's codes (${mine.length}) <span class="va-key o"></span>All other codes (${C.codes.length - mine.length}). ${niche} of ${mine.length} sit in the shaded niche corner (spend under RM 40m and fewer than three upcoming activities). Upcoming activity comes from the Sabah outlook only, so codes at zero have no planned Sabah activity, which is not the same as no demand elsewhere. ${C.mapped} of ${C.tot} registered codes matched the register. Hover a dot for its code name.</p></div>`;
   }
   return h || '<p class="va-muted">Charts need a licence record (for the score) and the tiering register (for the codes).</p>';
 }
