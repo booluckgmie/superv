@@ -743,6 +743,28 @@
   .va-plan { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
   .va-col h4 { margin-top: 0; } .va-act { padding: 10px 0; border-top: 1px solid var(--border); font-size: 13px; } .va-act .va-chip { margin-bottom: 4px; }
   details > summary { cursor: pointer; font-size: 13px; padding: 4px 0; }
+  .va-switch { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+  .va-pane { display: none; } .va-pane.on { display: block; }
+  .va-vgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin: 6px 0 16px; }
+  .va-chartblock { margin-bottom: 18px; } .va-chartblock h4 { margin: 4px 0 8px; }
+  .va-qsvg { width: 100%; max-width: 820px; height: auto; display: block; font-family: inherit; }
+  .va-qsvg .qb { fill: var(--surface); stroke: var(--border2); stroke-width: 1.5; } .va-qsvg .qg { fill: color-mix(in srgb, var(--accent) 14%, transparent); }
+  .va-qsvg .ql { stroke: var(--text3, #6b7280); stroke-width: 1.2; stroke-dasharray: 5 5; }
+  .va-qsvg .qt { font-size: 13px; font-weight: 600; fill: var(--text2, #4b5563); } .va-qsvg .qa { font-size: 12px; fill: var(--text2, #4b5563); } .va-qsvg .qx { font-size: 13px; font-weight: 600; fill: var(--text, #111); }
+  .va-qsvg .qd { fill: var(--accent); } .va-qsvg .qh { fill: var(--accent); opacity: .2; } .va-qsvg .qy { font-size: 14px; font-weight: 700; fill: var(--accent); }
+  .va-qsvg .qo { fill: #9ca3af; opacity: .6; } .va-qsvg .qm { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+  .va-key { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin: 0 5px 0 8px; vertical-align: -1px; } .va-key.m { background: var(--accent); } .va-key.o { background: #9ca3af; }
+  .va-vbox { background: var(--surface); border: 1px solid var(--border2); border-radius: 12px; padding: 16px; }
+  .va-vbox.lead { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--surface)); grid-column: 1 / -1; }
+  .va-vlabel { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; color: var(--text3); }
+  .va-vnum { font-size: 32px; font-weight: 700; line-height: 1.15; margin: 4px 0; letter-spacing: -.5px; }
+  .va-vbox.lead .va-vnum { font-size: 44px; color: var(--accent); }
+  .va-vnum small { font-size: 14px; font-weight: 500; color: var(--text3); }
+  .va-vtxt { font-size: 13px; color: var(--text2); }
+  .va-vwhen { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; color: var(--accent); margin: 14px 0 4px; }
+  .va-vlist { margin-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+  .va-break { border-top: 1px dashed var(--border2); margin: 28px 0 22px; }
+  .va-vnote { font-size: 12px; color: var(--text3); max-width: 70ch; }
   @page { size: A4; margin: 12mm; }
   @media print {
     html[data-theme].va-print, html.va-print { --bg:#fff; --surface:#fff; --surface2:#f3f5f7; --border:#dde3ea; --border2:#c9d1db; --text:#111827; --text2:#374151; --text3:#4b5563; --accent:#0f766e; --gold:#b45309; --teal:#0f766e; --red:#b91c1c; color-scheme: light; }
@@ -751,6 +773,9 @@
     html.va-print body > *:not(#tab-advisor) { display: none !important; }
     html.va-print #tab-advisor { display: block !important; }
     html.va-print .no-print, html.va-print .va-input { display: none !important; }
+    html.va-print .va-pane:not(.on) { display: none !important; }
+    html.va-print .va-break { break-after: page; border: 0; margin: 0; height: 0; }
+    html.va-print .va-vbox { break-inside: avoid; } html.va-print .va-vnum { font-size: 24px; } html.va-print .va-vbox.lead .va-vnum { font-size: 32px; }
     html.va-print .main { padding: 0 !important; }
     html.va-print .va-report { max-width: none; }
     html.va-print .va-card { break-inside: auto; box-shadow: none; border-radius: 6px; padding: 12px; margin-bottom: 10px; }
@@ -5592,6 +5617,70 @@ function vaSpan(days) {
 }
 function vaFmtDate(iso) { if (!iso) return '–'; const [y, m, d] = iso.split('-'); return +d + ' ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+m - 1] + ' ' + y; }
 function vaRM(n) { return n == null ? '–' : 'RM ' + Math.round(n).toLocaleString('en-US'); }
+
+/* ───────── where the company sits (charts) ───────── */
+function vaChartData(R, P, tierOk) {
+  const out = { readiness: R.readiness, pot: 0, mkt: 0, codes: null };
+  const v = R.vendor && R.vendor.horizon && R.vendor.horizon.raw;
+  out.pot = v ? v.short + v.mid + v.long : 0;
+  out.mkt = data.filter(a => /Pre-Award/i.test(a.awardStage || '') && !VA_CLOSED_STAGES.has(a.stage) && a.stageStatus !== 'On hold' && VA_OPEN_TYPES.has(a.tenderType)).length;
+  out.reach = out.mkt ? out.pot / out.mkt * 100 : 0;
+  if (tierOk && P && P.swec) {
+    const map = vaTierMap(P, TIER_DATA), mine = new Set();
+    map.forEach(m => m.entries.forEach(e => mine.add(e.c)));
+    out.mapped = map.filter(m => m.entries.length).length; out.tot = map.length;
+    out.codes = TIER_DATA.swec.map(x => ({ c: x.c, s: x.s25 || 0, n: (TR.kdem[x.c] || {}).n || 0, mine: mine.has(x.c) }));
+  }
+  return out;
+}
+function vaQuadrantSvg(C) {
+  const W = 760, H = 460, L = 86, T = 14, B = 56, Rg = 14, pw = W - L - Rg, ph = H - T - B;
+  const rx = v => L + v / 100 * pw, ry = v => T + ph - Math.min(v, 30) / 30 * ph;
+  const cx = rx(C.readiness), cy = ry(C.reach);
+  let q = `<svg class="va-qsvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Readiness against share of open tenders that suit the company">`;
+  q += `<rect class="qb" x="${L}" y="${T}" width="${pw}" height="${ph}"/><rect class="qg" x="${rx(70)}" y="${T}" width="${rx(100) - rx(70)}" height="${ry(10) - T}"/>`;
+  q += `<line class="ql" x1="${rx(70)}" y1="${T}" x2="${rx(70)}" y2="${T + ph}"/><line class="ql" x1="${L}" y1="${ry(10)}" x2="${L + pw}" y2="${ry(10)}"/>`;
+  const lb = (x, y, t, a) => `<text class="qt" x="${x}" y="${y}" text-anchor="${a || 'start'}">${t}</text>`;
+  q += lb(L + 12, T + 26, 'Fix the paperwork, then bid') + lb(L + pw - 12, T + 26, 'Ready to bid', 'end') + lb(L + 12, T + ph - 12, 'Build up first') + lb(L + pw - 12, T + ph - 12, 'Ready, widen your reach', 'end');
+  q += `<circle class="qh" cx="${cx}" cy="${cy}" r="20"/><circle class="qd" cx="${cx}" cy="${cy}" r="10"/>`;
+  q += `<text class="qy" x="${cx + (C.readiness > 55 ? -26 : 26)}" y="${cy + 6}" text-anchor="${C.readiness > 55 ? 'end' : 'start'}">This company</text>`;
+  [0, 25, 50, 75, 100].forEach(v => q += `<text class="qa" x="${rx(v)}" y="${T + ph + 22}" text-anchor="middle">${v}</text>`);
+  [0, 10, 20, 30].forEach(v => q += `<text class="qa" x="${L - 8}" y="${ry(v) + 5}" text-anchor="end">${v}%</text>`);
+  q += `<text class="qx" x="${L + pw / 2}" y="${H - 8}" text-anchor="middle">Readiness score (out of 100)</text><text class="qx" transform="translate(16 ${T + ph / 2}) rotate(-90)" text-anchor="middle">Share of open tenders that suit the company</text></svg>`;
+  return q;
+}
+function vaLandscapeSvg(C) {
+  const W = 820, H = 470, L = 80, T = 14, B = 56, Rg = 14, pw = W - L - Rg, ph = H - T - B;
+  const lmin = Math.log10(0.1), lmax = Math.log10(3000), dmax = Math.sqrt(22);
+  const sx = v => L + (Math.log10(Math.max(v, 0.1)) - lmin) / (lmax - lmin) * pw;
+  const sy = n => T + ph - (n <= 0 ? 0.04 : 0.1 + Math.sqrt(n) / dmax * 0.88) * ph;
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const jy = n => n <= 0 ? (rnd() - .5) * 26 : 0;
+  const xt = sx(40), yt = sy(3);
+  let s = `<svg class="va-qsvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="All SWEC codes by market spend and upcoming activity, with the company's codes highlighted">`;
+  s += `<rect class="qb" x="${L}" y="${T}" width="${pw}" height="${ph}"/><rect class="qg" x="${L}" y="${yt}" width="${xt - L}" height="${T + ph - yt}"/>`;
+  s += `<line class="ql" x1="${xt}" y1="${T}" x2="${xt}" y2="${T + ph}"/><line class="ql" x1="${L}" y1="${yt}" x2="${L + pw}" y2="${yt}"/>`;
+  const lb = (x, y, t, a) => `<text class="qt" x="${x}" y="${y}" text-anchor="${a || 'start'}">${t}</text>`;
+  s += lb(L + 10, T + 24, 'Active, smaller spend') + lb(L + pw - 10, T + 24, 'Big spend and active', 'end') + lb(L + 10, T + ph - 50, 'Niche') + lb(L + pw - 10, T + ph - 50, 'Big spend, quiet', 'end');
+  C.codes.filter(x => !x.mine).forEach(x => { s += `<circle class="qo" cx="${sx(x.s).toFixed(1)}" cy="${(sy(x.n) + jy(x.n)).toFixed(1)}" r="5"/>`; });
+  C.codes.filter(x => x.mine).forEach(x => { s += `<circle class="qm" cx="${sx(x.s).toFixed(1)}" cy="${(sy(x.n) + jy(x.n)).toFixed(1)}" r="8"><title>${vaT(x.c)}: RM ${Math.round(x.s)}m last year, ${Math.round(x.n * 10) / 10} upcoming activities</title></circle>`; });
+  [0.1, 1, 10, 100, 1000].forEach(v => s += `<text class="qa" x="${sx(v)}" y="${T + ph + 22}" text-anchor="middle">${v}</text>`);
+  [0, 1, 4, 9, 16].forEach(v => s += `<text class="qa" x="${L - 8}" y="${sy(v) + 5}" text-anchor="end">${v}</text>`);
+  s += `<text class="qx" x="${L + pw / 2}" y="${H - 8}" text-anchor="middle">Market spend last year (RM million, log scale)</text><text class="qx" transform="translate(16 ${T + ph / 2}) rotate(-90)" text-anchor="middle">Upcoming activities, 2026 to 2028</text></svg>`;
+  return s;
+}
+function vaWhereHtml(R) {
+  const C = R.chart; if (!C) return '';
+  let h = '';
+  if (C.readiness != null) {
+    h += `<div class="va-chartblock"><h4>Readiness against market reach</h4>${vaQuadrantSvg(C)}<p class="va-muted">Readiness ${C.readiness} out of 100; about ${Math.round(C.reach)}% of the ${vaN(C.mkt)} open tenders suit the company now or soon (${vaN(C.pot)}). Dashed lines are rules of thumb: 70 for readiness and 10% for reach. The ready zone is shaded.</p></div>`;
+  }
+  if (C.codes) {
+    const mine = C.codes.filter(x => x.mine), niche = mine.filter(x => x.s < 40 && x.n < 3).length;
+    h += `<div class="va-chartblock"><h4>Registered codes against the whole register</h4>${vaLandscapeSvg(C)}<p class="va-muted"><span class="va-key m"></span>The company's codes (${mine.length}) <span class="va-key o"></span>All other codes (${C.codes.length - mine.length}). ${niche} of ${mine.length} sit in the shaded niche corner (spend under RM 40m and fewer than three upcoming activities). Upcoming activity comes from the Sabah outlook only, so codes at zero have no planned Sabah activity, which is not the same as no demand elsewhere. ${C.mapped} of ${C.tot} registered codes matched the register. Hover a dot for its code name.</p></div>`;
+  }
+  return h || '<p class="va-muted">Charts need a licence record (for the score) and the tiering register (for the codes).</p>';
+}
 function vaPlural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
 function vaTgtIso(t) { const m = /(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(t || ''); return m ? m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : null; }
 function vaAddMonths(iso, n) { const [y, m, d] = iso.split('-').map(Number); const t = new Date(Date.UTC(y, m - 1 + n, d)); return t.toISOString().slice(0, 10); }
@@ -5662,18 +5751,18 @@ function vaAnalyze(P, ctx) {
     const d = dl(P.licenseExpiry);
     chk('lic', 'Compliance', 'Licence validity', expStatus(d, 180, 365),
       d < 0 ? 'Licence expired on ' + vaFmtDate(P.licenseExpiry) : 'Valid until ' + vaFmtDate(P.licenseExpiry) + ' (' + vaSpan(d) + ' left)' + (P.licenseStart ? '; current term started ' + vaFmtDate(P.licenseStart) : ''),
-      d < 365 ? 'Start the licence renewal file now; renewal normally needs current audited accounts and updated SWEC evidence.' : null);
+      d < 365 ? 'Start the licence renewal now. It usually needs current audited accounts and fresh SWEC evidence.' : null);
   }
   if (P.status) chk('rec', 'Compliance', 'Company record status', /^active$/i.test(P.status) ? 'ok' : 'risk', P.status);
   if (P.special && P.special.deadline) {
     const d = dl(P.special.deadline);
     chk('spec', 'Compliance', 'Special condition on the company record', d < 0 ? 'risk' : d <= 30 ? 'risk' : d <= 90 ? 'warn' : 'ok',
-      (d < 0 ? 'Deadline passed ' + vaSpan(d) + ' ago (' + vaFmtDate(P.special.deadline) + ')' : 'Due ' + vaFmtDate(P.special.deadline) + ' (' + vaSpan(d) + ' left)') + ': ' + (P.special.mentionsAfs ? 'latest audited accounts must be uploaded' : 'see company record') + (P.special.mentionsNetWorth ? '; a negative net worth, or missing the deadline, turns the status to Non-Compliance' : '') + '.',
-      P.special.mentionsAfs ? 'Upload the latest audited financial statements (and make sure they match the SSM filing) before ' + vaFmtDate(P.special.deadline) + '.' : 'Close out the special condition before ' + vaFmtDate(P.special.deadline) + '.');
+      (d < 0 ? 'The deadline passed ' + vaSpan(d) + ' ago, on ' + vaFmtDate(P.special.deadline) + '.' : 'Due ' + vaFmtDate(P.special.deadline) + ', ' + vaSpan(d) + ' from now.') + (P.special.mentionsAfs ? ' The latest audited accounts have to be uploaded by then.' : ' See the company record for what is needed.') + (P.special.mentionsNetWorth ? ' Miss it, or show a negative net worth, and the status goes to Non-Compliance.' : ''),
+      P.special.mentionsAfs ? 'Upload the latest audited accounts before ' + vaFmtDate(P.special.deadline) + ', and check they match what was filed with SSM.' : 'Close out the special condition before ' + vaFmtDate(P.special.deadline) + '.');
   }
   if (P.auditDate) {
     const m = vaMonths(P.auditDate, today);
-    chk('afs', 'Financial', 'Audited accounts on file', m <= 11 ? 'ok' : m <= 17 ? 'warn' : 'risk', 'Latest audited year-end on file: ' + vaFmtDate(P.auditDate) + ' (' + m + ' months ago)', m > 11 ? 'File the next audited accounts; tender evaluations normally look at the latest audited year.' : null);
+    chk('afs', 'Financial', 'Audited accounts on file', m <= 11 ? 'ok' : m <= 17 ? 'warn' : 'risk', 'Latest audited year-end on file: ' + vaFmtDate(P.auditDate) + ' (' + m + ' months ago)', m > 11 ? 'File the next set of audited accounts. Tender evaluators look at the latest year.' : null);
   }
   if (P.netWorth != null) {
     const ratio = P.paidUp ? P.netWorth / P.paidUp : null;
@@ -5688,7 +5777,7 @@ function vaAnalyze(P, ctx) {
   }
   if (dealers.length) chk('princ', 'Compliance', 'Principals for dealer-mode SWECs', P.principals ? 'ok' : 'warn',
     P.principals ? P.principals + ' principal record(s) on file for ' + dealers.length + ' dealer-mode SWECs' : dealers.length + ' of ' + P.swec.length + ' SWECs are dealer mode, but no principal or appointment record is listed',
-    P.principals ? null : 'Register the principal appointments (letters and validity dates) so the ' + dealers.length + ' dealer SWECs are bid-ready.');
+    P.principals ? null : 'Register the principal appointments (letters and validity dates) so the ' + dealers.length + ' dealer-mode SWECs are ready to bid.');
 
   // certificates and registrations (licence record + supporting profile)
   const certs = S ? S.certs : [];
@@ -5699,9 +5788,9 @@ function vaAnalyze(P, ctx) {
     if (!certs.length && !P.external) st = 'warn';
     chk('cert', 'Compliance', 'Management-system certificates', st,
       certs.length ? parts.join(', ') + (certs[0].issuer ? '. Issued by ' + certs[0].issuer + '.' : '') : (P.external ? P.external + ' registration(s) listed on the licence record' : 'None found in the documents provided'),
-      !certs.length && !P.external ? 'Add recognised certifications that evaluators score: ISO 9001 (quality), ISO 14001 (environment), ISO 45001 (safety), and trade registrations that match the SWECs held.' : (st !== 'ok' ? 'Renew the expiring certificate before it lapses; schedule the surveillance audit early.' : null));
-    if (certs.length && !P.empty && !P.external) chk('regsync', 'Compliance', 'Registrations recorded in the licence system', 'warn', 'The licence record lists no external-body registrations, although the profile shows ' + certs.map(c => c.kind).join(', ') + (S.cidb ? ', CIDB' : '') + (S.mof ? ' and a Ministry of Finance registration' : '') + '.', 'Upload the certificates to the licence record so evaluators see them alongside the SWECs.');
-    if (certs.length && isoHas('9001') && isoHas('45001') && !isoHas('14001')) chk('iso14001', 'Compliance', 'Environmental management (ISO 14001)', 'info', 'Quality and safety are certified; environmental management is not.', 'Consider ISO 14001: refinery and petrochemical clients increasingly ask for it, and tank cleaning, desludging and waste handling are environmentally sensitive scopes.');
+      !certs.length && !P.external ? 'Get the certificates evaluators score: ISO 9001 for quality, ISO 14001 for environment, ISO 45001 for safety, plus any trade registration that fits the SWECs held.' : (st !== 'ok' ? 'Renew the expiring certificate before it lapses, and book the surveillance audit early.' : null));
+    if (certs.length && !P.empty && !P.external) chk('regsync', 'Compliance', 'Registrations recorded in the licence system', 'warn', 'The licence record lists no external-body registrations, although the profile shows ' + certs.map(c => c.kind).join(', ') + (S.cidb ? ', CIDB' : '') + (S.mof ? ' and a Ministry of Finance registration' : '') + '.', 'Upload the certificates to the licence record so evaluators can see them next to the SWECs.');
+    if (certs.length && isoHas('9001') && isoHas('45001') && !isoHas('14001')) chk('iso14001', 'Compliance', 'Environmental management (ISO 14001)', 'info', 'Quality and safety are certified. Environmental management is not.', 'Worth considering ISO 14001. Refinery and petrochemical clients are asking for it more often, and cleaning and waste handling are the kind of work they look at closely.');
   }
   if (S && S.cidb) {
     const d = S.cidb.to ? dl(S.cidb.to) : null;
@@ -5718,7 +5807,7 @@ function vaAnalyze(P, ctx) {
     'Equity ' + bu.equity + '%, directors ' + bu.directors + '%, management ' + bu.management + '%, employment ' + bu.employment + '%' + (P.category ? ' · category: ' + P.category : ''),
     bu.equity >= 51 ? null : 'Participation is below the usual 51% threshold, which limits eligibility for Bumiputera-reserved packages.');
   if (P.topShare != null) chk('own', 'Ownership', 'Ownership concentration', P.topShare >= 90 ? 'info' : 'ok',
-    'Largest shareholder holds ' + P.topShare + '% (' + vaPlural(P.shareholders, 'shareholder') + ', ' + vaPlural(P.directors, 'director') + ')', P.topShare >= 90 ? 'Key-person risk: document a succession and delegation plan; evaluators discount experience that sits with one individual.' : null);
+    'Largest shareholder holds ' + P.topShare + '% (' + vaPlural(P.shareholders, 'shareholder') + ', ' + vaPlural(P.directors, 'director') + ')', P.topShare >= 90 ? 'Too much rests on one person. Write down who steps in and who signs off, because evaluators give less credit to experience that sits with a single individual.' : null);
 
   const pts = { lic: 10, rec: 5, spec: 10, afs: 10, nw: 10, flags: 10, princ: 5, cert: 8, cidb: 5, regsync: 3, bumi: 5 };
   let got = 0, tot = 0;
@@ -5777,6 +5866,9 @@ function vaAnalyze(P, ctx) {
     if (/PLISB|LUBRICANT/.test(t)) rel.add('PLISB');
     if (/NPOMP/.test(t)) rel.add('NPOMP');
   });
+  R.awards = vaAwardsSummary(ctx.awards, P);
+  if (R.awards) R.awards.rows.forEach(r => { const t = (r.opu || '').toUpperCase();
+    if (/\bPDB\b|DAGANGAN/.test(t)) rel.add('PDB'); if (/PRPC|PREFCHEM|PENGERANG/.test(t)) rel.add('PRPC'); if (/PCMSB|METHANOL/.test(t)) rel.add('PCMSB'); if (/PLISB|LUBRICANT/.test(t)) rel.add('PLISB'); });
   const relDisp = [...rel].map(k => [k, san(k)]);
   const stageBoost = { 'Bidding': 8, 'Pre-Tendering': 7, 'Tender Plan Approval': 7, 'Strategy Development': 5, 'Initiated with Team': 5, 'Yet to Initiate': 4, 'In progress': 3 };
   const all = [], tagOpen = {};
@@ -5884,7 +5976,72 @@ function vaAnalyze(P, ctx) {
 
   /* ── 9. action plan ── */
   vaBuildActions(R, P, own, dealers, ctx);
+  R.vendor = vaVendorView(R);
   return R;
+}
+
+/* ───────── vendor copy: short, ranges only, no scope names ───────── */
+function vaRange(n) {
+  if (n <= 0) return 'none yet';
+  if (n < 10) return Math.max(1, n - 2) + ' to ' + (n + 2);
+  const step = n < 60 ? 5 : n < 300 ? 10 : 25;
+  return Math.floor(n * 0.85 / step) * step + ' to ' + Math.ceil(n * 1.15 / step) * step;
+}
+function vaBand(r) { if (r == null) return null; const lo = Math.floor(r / 5) * 5; return lo + ' to ' + (lo + 5); }
+function vaVendorView(R) {
+  const P = R.P, S = R.S, today = R.today;
+  const open = R.opps.filter(o => o.open);
+  // now: a solid fit. next: a near miss, or held back only because the proof on file is thin.
+  const good = open.filter(o => o.score >= 55), close = open.filter(o => o.score >= 70);
+  const soon = good.filter(o => ['Bidding', 'Pre-Tendering', 'Tender Plan Approval'].includes(o.stage));
+  const thinTags = new Set(R.caps.filter(c => c.cls === 'warn').map(c => c.label));
+  const more = open.filter(o => o.score < 55 && o.score >= 35 && (o.score >= 45 || o.tags.some(t => thinTags.has(t)))).length;
+  // potential contracts (fit now + within reach) split by when the buyer plans to act
+  const pot = open.filter(o => o.score >= 55 || (o.score < 55 && o.score >= 35 && (o.score >= 45 || o.tags.some(t => thinTags.has(t)))));
+  const hz = { short: 0, mid: 0, long: 0 };
+  const addM = n => { const [y, m, d] = today.split('-').map(Number), t = new Date(Date.UTC(y, m - 1 + n, d)); return t.toISOString().slice(0, 10); };
+  const c3 = addM(3), c9 = addM(9);
+  pot.forEach(o => { const d = o.tgtIso; hz[!d || d > c9 ? 'long' : d > c3 ? 'mid' : 'short']++; });
+  const by = Object.fromEntries(R.checks.map(c => [c.id, c]));
+  const todo = [], add = (when, text) => todo.push({ when, text });
+  const NOW = 'Now', Q = 'Next 3 months', L = 'Later this year or next';
+  if (by.spec && by.spec.status !== 'ok' && P.special && P.special.deadline) {
+    const d = vaDays(today, P.special.deadline);
+    add(NOW, 'Upload your latest audited accounts by ' + vaFmtDate(P.special.deadline) + (d >= 0 ? ' (' + vaSpan(d) + ' from now)' : ' (already passed)') + '. This one can\'t wait, because missing it can change your record status.');
+  } else if (by.afs && by.afs.status !== 'ok') add(NOW, 'File your next set of audited accounts. Buyers look at the latest year.');
+  if (by.lic && by.lic.status !== 'ok') add(Q, 'Start your licence renewal. It runs out on ' + vaFmtDate(P.licenseExpiry) + '.');
+  if (by.cidb && by.cidb.status !== 'ok' && S && S.cidb && S.cidb.to) add(Q, 'Renew your CIDB registration before ' + vaFmtDate(S.cidb.to) + '. Starting about three months ahead gives you room.');
+  const dealers = P.swec.filter(s => s.mode === 'Dealer').length;
+  if (by.princ && by.princ.status !== 'ok') add(Q, 'Send in the principal appointment letters for your dealer codes (' + dealers + ' of your ' + P.swec.length + ' codes are dealer mode).');
+  if (by.regsync) add(Q, 'Upload your certificates to the licence record so buyers can see them next to your codes.');
+  if (by.cert && by.cert.status === 'warn' && !(S && S.certs.length)) add(Q, 'Get a management-system certificate. ISO 9001 is the usual first one.');
+  const thin = R.caps.filter(c => c.cls === 'warn').length;
+  if (thin) add(Q, 'Collect completion letters, purchase orders or client references for the ' + thin + ' registered areas where you have little on file.');
+  if (R.track.sup && R.track.sup.directShare <= 40) add(L, 'Try to win more jobs directly. Roughly ' + Math.round((100 - R.track.sup.directShare) / 5) * 5 + '% of your listed projects came through other contractors, and direct awards build your own record.');
+  if (R.people.fteHours && R.people.bigEvent) add(L, 'Before you bid for bigger jobs, line up extra people or a subcontractor panel you can call on.');
+  if (R.people.missingRoles.length) add(L, 'Make sure safety, quality and contracts people are named clearly in your team details.');
+  if (by.iso14001) add(L, 'Think about ISO 14001 too. Some buyers ask for it.');
+  const order = { [NOW]: 0, [Q]: 1, [L]: 2 };
+  todo.sort((a, b) => order[a.when] - order[b.when]);
+  // what is in the company's favour, in plain words (no scope names)
+  const st = [], bu = P.participation && P.participation.bumi, sup = R.track.sup;
+  if (S && S.certs.length) st.push(S.certs.map(c => c.kind).join(' and ') + ' certificates in place');
+  if (S && S.cidb && S.cidb.grade) st.push('a CIDB ' + S.cidb.grade + ' registration');
+  if (bu && bu.equity >= 51) st.push(bu.equity >= 100 ? 'full Bumiputera ownership' : 'Bumiputera ownership of ' + bu.equity + '%');
+  if (P.netWorth != null && P.netWorth > 0) st.push('a positive net worth');
+  if (sup && sup.n >= 10) st.push('a long project record (about ' + vaRange(sup.n).replace(' to ', ' to ') + ' jobs listed)');
+  if (sup && sup.directClients.length && sup.directClients[0][1] >= 5) st.push('repeat orders from clients who buy direct');
+  if (S && S.mof) st.push('a Ministry of Finance registration, which opens government work');
+  const r1 = R.readiness == null ? null : R.readiness >= 80 ? 'On the records we have seen, you are in good shape.' : R.readiness >= 60 ? 'On the records we have seen, you are in fair shape. What is holding the score back is mostly paperwork and records.' : 'The records need work before you bid.';
+  const read = [];
+  if (r1) read.push(r1);
+  read.push('We found roughly ' + vaRange(good.length) + ' open tenders that suit what you do today, and ' + vaRange(close.length) + ' of them suit you especially well. Roughly ' + vaRange(soon.length) + ' are already in bidding or pre-tender, so those need a quick decision.');
+  read.push('Another ' + vaRange(more) + ' could come within reach once the items below are done and you widen what you are registered for.');
+  if (st.length) read.push('In your favour: ' + (st.length < 2 ? st[0] : st.slice(0, 5).slice(0, -1).join(', ') + ' and ' + st.slice(0, 5).slice(-1)[0]) + '.');
+  if (R.awards && R.awards.n) { const ys = Object.keys(R.awards.byYear).map(Number).filter(Boolean).sort(); read.push('The purchase-order record shows your first direct orders from the group in ' + ys[0] + ' (' + (R.awards.n === 1 ? 'one order' : R.awards.n + ' orders') + '), which gives you a buyer relationship to build on.'); }
+  if (sup && sup.directShare <= 40) read.push('Most of your listed work came through other contractors. A few direct awards would strengthen your own record.');
+  return { read: read.map(x => x.replace(/ are /g, ' are ').replace(/\bwe have\b/g, 'we\'ve').replace(/\byou are\b/g, 'you\'re').replace(/\bis holding\b/g, 'is holding').replace(/\bwhat is\b/gi, m => m[0] === 'W' ? 'What\'s' : 'what\'s')), itemsNow: todo.filter(t => t.when === NOW).length, items: todo.length, good: good.length, close: close.length, soon: soon.length, more, readiness: R.readiness, band: vaBand(R.readiness),
+    ranges: { good: vaRange(good.length), close: vaRange(close.length), soon: vaRange(soon.length), more: vaRange(more) }, horizon: { short: vaRange(hz.short), mid: vaRange(hz.mid), long: vaRange(hz.long), raw: hz, total: vaRange(pot.length) }, todo: todo.slice(0, 7) };
 }
 
 /* ───────── tiering pathway ───────── */
@@ -5963,33 +6120,33 @@ function vaBuildActions(R, P, own, dealers, ctx) {
   ['afs', 'princ', 'cert', 'cidb', 'lic', 'nw', 'regsync'].forEach(id => { const c = byId[id]; if (id === 'afs' && specAfs) return; if (c && c.status === 'warn' && c.action) add(Q, c.action, c.detail, 'Compliance'); });
   if (byId.iso14001) add(H, byId.iso14001.action, byId.iso14001.detail, 'Compliance');
   const top = R.opps.filter(o => o.open && ['Bidding', 'Pre-Tendering', 'Tender Plan Approval'].includes(o.stage)).slice(0, 5);
-  if (top.length) add(NOW, 'Prepare bid packs for the ' + top.length + ' best-fitting tenders that are already in bidding or pre-tender (' + top.map(o => o.id).join(', ') + ').', 'Highest fit scores among tenders that can still be bid.', 'Tenders');
+  if (top.length) add(NOW, 'Start the bid packs for the ' + top.length + ' best-fitting tenders that are already in bidding or pre-tender (' + top.map(o => o.id).join(', ') + ').', 'They score highest among the tenders you can still bid for.', 'Tenders');
   const early = R.opps.filter(o => o.open && o.fit !== 'Possible' && ['Yet to Initiate', 'Initiated with Team', 'Strategy Development'].includes(o.stage));
-  if (early.length) add(Q, 'Register interest early with the buying departments for ' + early.length + ' well-matched tenders that have not started (' + (R.oppSummary.byDept.slice(0, 3).map(d => d[0]).join(', ')) + ').', 'Early engagement shapes scope and shortlists.', 'Tenders');
-  if (R.relationships.length && R.oppSummary.withRel) add(Q, 'Ask the existing client teams (' + R.relationships.join(', ') + ') about forward plans: ' + R.oppSummary.withRel + ' matched open tenders sit in departments you have already worked for.', 'Existing relationships shorten the path to the shortlist.', 'Tenders');
-  R.caps.filter(c => /^Registered, (no project|thin|key-person)/.test(c.verdict)).slice(0, 4).forEach(c => add(Q, 'Build a project-evidence pack for "' + c.label + '" (' + c.swecTitles.slice(0, 3).join('; ') + (c.swecTitles.length > 3 ? '…' : '') + '): completion certificates, purchase orders, client references.', c.swec + ' SWEC' + (c.swec === 1 ? '' : 's') + ' registered but ' + (c.own ? 'only ' + c.own : 'no') + ' own project' + (c.own === 1 ? '' : 's') + ' documented.', 'Capability'));
-  R.caps.filter(c => /^Registered, evidence ageing/.test(c.verdict)).slice(0, 3).forEach(c => add(Q, 'Refresh the evidence for "' + c.label + '": the latest documented project ended in ' + c.last + '. Add recent work or references.', c.swec + ' registered SWEC' + (c.swec === 1 ? '' : 's') + '; recent tenders ask for recent references.', 'Capability'));
-  R.caps.filter(c => c.verdict === 'Experience, not registered').slice(0, 3).forEach(c => add(Q, 'Apply for SWEC registration covering "' + c.label + '": you already have ' + c.own + ' completed project' + (c.own === 1 ? '' : 's') + ' to support it.', 'Experience exists without a matching approved SWEC.', 'Capability'));
+  if (early.length) add(Q, 'Get in front of the buying departments early on the ' + early.length + ' good-fit tenders that have not started yet (' + (R.oppSummary.byDept.slice(0, 3).map(d => d[0]).join(', ')) + ').', 'Talking early can shape the scope and the shortlist.', 'Tenders');
+  if (R.relationships.length && R.oppSummary.withRel) add(Q, 'Ask the client teams you already know (' + R.relationships.join(', ') + ') what is coming. ' + R.oppSummary.withRel + ' of the matched open tenders sit in departments you have worked for.', 'People who know your work are quicker to shortlist you.', 'Tenders');
+  R.caps.filter(c => /^Registered, (no project|thin|key-person)/.test(c.verdict)).slice(0, 4).forEach(c => add(Q, 'Pull together proof of work for "' + c.label + '" (' + c.swecTitles.slice(0, 3).join('; ') + (c.swecTitles.length > 3 ? ', and more' : '') + '): completion letters, purchase orders, client references.', c.swec + ' SWEC' + (c.swec === 1 ? ' is' : 's are') + ' registered, but ' + (c.own ? 'only ' + c.own : 'no') + ' project' + (c.own === 1 ? ' is' : 's are') + ' documented.', 'Capability'));
+  R.caps.filter(c => /^Registered, evidence ageing/.test(c.verdict)).slice(0, 3).forEach(c => add(Q, 'Bring the proof for "' + c.label + '" up to date. The latest documented project ended in ' + c.last + '.', 'Tenders usually ask for recent references.', 'Capability'));
+  R.caps.filter(c => c.verdict === 'Experience, not registered').slice(0, 3).forEach(c => add(Q, 'Apply for a SWEC that covers "' + c.label + '". You already have ' + c.own + ' completed project' + (c.own === 1 ? '' : 's') + ' to back it up.', 'The experience is there, but no approved SWEC matches it.', 'Capability'));
   const pl = R.people;
-  if (pl.missingRoles.length) add(H, 'Add or formally designate roles for: ' + pl.missingRoles.join(', ') + '.', 'Not visible in the documents provided; evaluators check these roles in technical submissions.', 'People');
-  if (pl.teamN && pl.certOnly >= Math.ceil(pl.teamN / 3)) add(H, 'Upskill: sponsor degree-level or professional qualifications (for example an engineering degree, professional engineer or chartered status, turnaround or project-management certification) for the ' + pl.certOnly + ' certificate or diploma-qualified managers.', pl.degree + ' of ' + pl.teamN + ' listed managers hold a degree.', 'People');
-  if (pl.notStated) add(Q, 'Complete qualification details for ' + pl.notStated + ' management-team record' + (pl.notStated === 1 ? '' : 's') + ' with no qualification stated.', 'Gaps in the record weaken technical scoring.', 'People');
-  if (pl.fteHours && pl.bigEvent) add(H, 'Plan capacity for larger packages: ' + vaPlural(pl.staff, 'permanent staff member') + ' give roughly ' + Math.round(pl.fteHours / 1000) + 'k productive manhours a year (assuming ' + VA_HOURS_PER_FTE.toLocaleString('en-US') + ' hours each); the largest single event on record is ' + pl.bigEvent.toLocaleString('en-US') + ' manhours. Pre-arrange a vetted manpower pool or subcontractor panel before bidding bigger bands.', 'Capacity is the usual constraint above the 100k manhour band.', 'People');
+  if (pl.missingRoles.length) add(H, 'Add or formally designate roles for: ' + pl.missingRoles.join(', ') + '.', 'They do not show up in the documents, and evaluators look for them in technical submissions.', 'People');
+  if (pl.teamN && pl.certOnly >= Math.ceil(pl.teamN / 3)) add(H, 'Help the ' + pl.certOnly + ' managers who hold a certificate or diploma to go further, for example an engineering degree, professional engineer or chartered status, or a turnaround or project-management certification.', 'Only ' + pl.degree + ' of the ' + pl.teamN + ' listed managers hold a degree.', 'People');
+  if (pl.notStated) add(Q, 'Fill in the qualification for ' + pl.notStated + ' management-team record' + (pl.notStated === 1 ? '' : 's') + ' that leave it blank.', 'Blank fields cost marks in technical scoring.', 'People');
+  if (pl.fteHours && pl.bigEvent) add(H, 'Plan for bigger jobs. ' + vaPlural(pl.staff, 'permanent staff member') + ' gives roughly ' + Math.round(pl.fteHours / 1000) + 'k productive manhours a year (at ' + VA_HOURS_PER_FTE.toLocaleString('en-US') + ' hours each), and the biggest single event on record is ' + pl.bigEvent.toLocaleString('en-US') + ' manhours. Line up a manpower pool or subcontractor panel before bidding for bigger bands.', 'Capacity is usually what stops a company above the 100k manhour band.', 'People');
   const tr = R.track;
-  if (tr.inherited && tr.own && tr.inherited / tr.total >= 0.25) add(H, 'Reduce reliance on key-person experience: ' + tr.inherited + ' of ' + tr.total + ' projects on the licence record pre-date the company or belong to a shareholder\'s earlier employer. Win and document more directly-held contracts.', 'Evaluators weight the company\'s own delivered projects.', 'Track record');
-  if (tr.sup && tr.sup.directShare <= 40) add(H, 'Move more work from main-contractor subcontracts to direct purchase orders: ' + tr.sup.via + ' of ' + tr.sup.n + ' listed projects (' + (100 - tr.sup.directShare) + '%) came through other contractors' + (tr.sup.viaTop.length ? ', mainly ' + tr.sup.viaTop.slice(0, 2).map(v => v[0] + ' (' + v[1] + ')').join(' and ') : '') + '.', 'Direct awards build the company\'s own record and margins.', 'Track record');
-  else if (tr.topCpShare && tr.topCpShare >= 35 && tr.counterparties.length) add(H, 'Diversify clients: ' + tr.counterparties[0].name + ' appears in ' + tr.topCpShare + '% of your own projects. Target direct or second-tier clients to reduce dependency.', 'Concentration risk on one main contractor.', 'Track record');
-  if (tr.sup && tr.sup.directClients.length && tr.sup.directClients[0][1] >= 5) add(Q, 'Turn repeat direct work into term agreements: ' + tr.sup.directClients.slice(0, 2).map(d => san(d[0]) + ' (' + d[1] + ' orders)').join(' and ') + '. Offer a rate-card or term contract to replace one-off purchase orders.', 'Repeat small orders usually mean a term contract is cheaper for the client too.', 'Growth');
-  if (!tr.sup && tr.lastOwn && +R.today.slice(0, 4) - tr.lastOwn >= 1 && tr.recent === 0) add(Q, 'Refresh the track record: the most recent own project ended in ' + tr.lastOwn + '.', 'Recent references score higher.', 'Track record');
+  if (tr.inherited && tr.own && tr.inherited / tr.total >= 0.25) add(H, 'Lean less on key-person experience. ' + tr.inherited + ' of the ' + tr.total + ' projects on the licence record pre-date the company or come from a shareholder\'s earlier job. Win and document more contracts the company holds itself.', 'Evaluators give more weight to the company\'s own delivered projects.', 'Track record');
+  if (tr.sup && tr.sup.directShare <= 40) add(H, 'Move more work from subcontracts to direct purchase orders. ' + tr.sup.via + ' of the ' + tr.sup.n + ' listed projects (' + (100 - tr.sup.directShare) + '%) came through other contractors' + (tr.sup.viaTop.length ? ', mostly ' + tr.sup.viaTop.slice(0, 2).map(v => v[0] + ' (' + v[1] + ')').join(' and ') : '') + '.', 'Direct awards build your own record and your margins.', 'Track record');
+  else if (tr.topCpShare && tr.topCpShare >= 35 && tr.counterparties.length) add(H, 'Spread the client base. ' + tr.counterparties[0].name + ' shows up in ' + tr.topCpShare + '% of the company\'s own projects. Go after direct or second-tier clients to cut the dependency.', 'Too much rides on one main contractor.', 'Track record');
+  if (tr.sup && tr.sup.directClients.length && tr.sup.directClients[0][1] >= 5) add(Q, 'Turn repeat direct work into term agreements with ' + tr.sup.directClients.slice(0, 2).map(d => san(d[0]) + ' (' + d[1] + ' orders)').join(' and ') + '. Offer a rate card or term contract in place of one-off purchase orders.', 'When small orders keep repeating, a term contract is usually cheaper for the client too.', 'Growth');
+  if (!tr.sup && tr.lastOwn && +R.today.slice(0, 4) - tr.lastOwn >= 1 && tr.recent === 0) add(Q, 'Freshen up the track record. The most recent own project ended in ' + tr.lastOwn + '.', 'Recent references score higher.', 'Track record');
   const t = R.tier;
   if (t) {
     const p = t.t1[0];
-    if (p && p.missing.length) add(H, 'Pathway to the "' + p.name + '" Tier 1 code: you hold ' + p.held.length + ' feeder code' + (p.held.length === 1 ? '' : 's') + '. Next best SWECs to add: ' + p.missing.slice(0, 3).map(m => m.c).join('; ') + '.', 'Tier 1 ecosystems are the largest and most strategic work packages.', 'SWEC strategy');
-    if (t.cand.length) add(H, 'Consider SWEC registrations in your current classes with the most 2025 market spend: ' + t.cand.slice(0, 3).map(c => c.name + ' (RM ' + c.s25.toFixed(1) + 'M)').join('; ') + '.', 'Adjacent, locally-served codes with proven spend.', 'SWEC strategy');
+    if (p && p.missing.length) add(H, 'Moving up to the "' + p.name + '" Tier 1 code: you already hold ' + p.held.length + ' of its feeder codes. Adding these next would help most: ' + p.missing.slice(0, 3).map(m => m.c).join('; ') + '.', 'Tier 1 covers the biggest and most strategic work packages.', 'SWEC strategy');
+    if (t.cand.length) add(H, 'Look at registering these SWECs in the classes you already work in. They have the most 2025 market spend: ' + t.cand.slice(0, 3).map(c => c.name + ' (RM ' + c.s25.toFixed(1) + 'M)').join('; ') + '.', 'They sit next to what you do and local vendors already supply them.', 'SWEC strategy');
   }
   const g = R.gaps.filter(x => x.adjacent.length).slice(0, 3);
-  if (g.length) add(H, 'Explore adjacent scopes with open demand: ' + g.map(x => x.scope + ' (' + x.n + ' open tenders)').join('; ') + '.', 'Adjacent to scopes you already cover.', 'Growth');
-  if (R.other && R.other.mof && R.other.mofDescs.length) add(H, 'Use the Ministry of Finance registration (' + R.other.mof.fields + ' fields, valid to ' + vaFmtDate(R.other.mof.to) + ') to bid for government work alongside oil and gas: ' + R.other.mofDescs.slice(0, 4).map(d => d.replace(/^.*?:\s*/, '').replace(/\s*\(.*$/, '')).join('; ') + '.', 'Broadens the customer base beyond one sector.', 'Growth');
+  if (g.length) add(H, 'Look at nearby scopes with open demand: ' + g.map(x => x.scope + ' (' + x.n + ' open tenders)').join('; ') + '.', 'They sit close to scopes you already cover.', 'Growth');
+  if (R.other && R.other.mof && R.other.mofDescs.length) add(H, 'Use the Ministry of Finance registration (' + R.other.mof.fields + ' fields, valid to ' + vaFmtDate(R.other.mof.to) + ') to bid for government work next to oil and gas: ' + R.other.mofDescs.slice(0, 4).map(d => d.replace(/^.*?:\s*/, '').replace(/\s*\(.*$/, '')).join('; ') + '.', 'It widens the customer base beyond one sector.', 'Growth');
   const order = { [NOW]: 0, [Q]: 1, [H]: 2 };
   A.sort((a, b) => order[a.when] - order[b.when]);
   const seen = new Set(); R.actions = A.filter(a => !seen.has(a.title) && seen.add(a.title));
@@ -6015,7 +6172,40 @@ function vaScopesFromText(title, code) {
 }
 
 /* ── input handling ── */
-function vaClassify(t) { return (/SWEC|Scope of Works/i.test(t) && /Company Record Status|Registration Number|Company Details|Company Name\s*:/i.test(t)) ? 'plms' : 'support'; }
+
+/* ── contract awards (purchase-order export, tab separated) ── */
+function vaParseAwards(raw) {
+  const lines = String(raw || '').split(/\r?\n/).filter(l => l.trim());
+  const hi = lines.findIndex(l => /Vendor Name/i.test(l) && /\t/.test(l));
+  if (hi < 0) return null;
+  const head = lines[hi].split('\t').map(x => x.trim().toLowerCase());
+  const ix = re => head.findIndex(h => re.test(h));
+  const c = { vendor: ix(/^vendor name/), reg: ix(/registration/), opu: ix(/^opu/), date: ix(/document_date|creation_date/), yr: ix(/submission_year/), amt: ix(/equivalentinmyr|amount/), ctr: ix(/smart_contract/), typ: ix(/material_service_type/), sw: ix(/po_swec|material_service_swec/), po: ix(/purchasing_no/) };
+  const MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+  const rows = [];
+  lines.slice(hi + 1).forEach(l => {
+    const f = l.split('\t').map(x => x.trim()); if (f.length < 5) return;
+    const g = i => i >= 0 ? f[i] : '';
+    const dm = /(\d{1,2})\s+([A-Za-z]{3})\w*\s+(\d{4})/.exec(g(c.date));
+    const year = dm ? +dm[3] : (+g(c.yr) || null);
+    const amt = parseFloat(String(g(c.amt)).replace(/[^0-9.\-]/g, ''));
+    rows.push({ vendor: g(c.vendor), reg: g(c.reg), opu: g(c.opu), year, month: dm ? MON[dm[2].toLowerCase()] : null, amt: isNaN(amt) ? 0 : amt, contract: g(c.ctr), type: g(c.typ), swec: g(c.sw), po: g(c.po) });
+  });
+  return rows.length ? { rows } : null;
+}
+function vaAwardsSummary(A, P) {
+  if (!A) return null;
+  const nm = x => String(x || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const mine = A.rows.filter(r => (P.regNo && r.reg && nm(r.reg) === nm(P.regNo)) || (P.name && r.vendor && nm(r.vendor) === nm(P.name)) || (!P.name && !P.regNo));
+  const rows = mine.length ? mine : [];
+  if (!rows.length) return { n: 0, rows: [] };
+  const byYear = {}; rows.forEach(r => { const y = r.year || 0; (byYear[y] ||= { n: 0, v: 0 }).n++; byYear[y].v += r.amt; });
+  const opus = {}; rows.forEach(r => { if (r.opu) opus[r.opu] = (opus[r.opu] || 0) + 1; });
+  return { n: rows.length, total: rows.reduce((a, r) => a + r.amt, 0), byYear, opus: Object.entries(opus).sort((a, b) => b[1] - a[1]),
+    contracts: [...new Set(rows.map(r => r.contract).filter(Boolean))], swecs: [...new Set(rows.map(r => r.swec).filter(Boolean))],
+    types: [...new Set(rows.map(r => r.type).filter(Boolean))], rows };
+}
+function vaClassify(t) { if (/PO_SWEC_Code|EquivalentInMYR|Purchasing_No/i.test(t) && /Vendor Name/i.test(t)) return 'awards'; return (/SWEC|Scope of Works/i.test(t) && /Company Record Status|Registration Number|Company Details|Company Name\s*:/i.test(t)) ? 'plms' : 'support'; }
 function vaMsg(text, isErr) { const e = vaEl('vaMsg'); if (!e) return; e.textContent = text || ''; e.classList.toggle('err', !!isErr); }
 function vaLoadPdfJs() {
   return new Promise((res, rej) => {
@@ -6055,10 +6245,10 @@ function vaAddDoc(name, text) {
 }
 function vaRenderFiles() {
   const box = vaEl('vaFiles'); if (!box) return;
-  box.innerHTML = VA.docs.map(d => `<div class="va-file"><i class="fa-solid ${d.kind === 'plms' ? 'fa-file-contract' : 'fa-file-lines'}" aria-hidden="true"></i>
+  box.innerHTML = VA.docs.map(d => `<div class="va-file"><i class="fa-solid ${d.kind === 'plms' ? 'fa-file-contract' : d.kind === 'awards' ? 'fa-receipt' : 'fa-file-lines'}" aria-hidden="true"></i>
     <span class="nm" title="${vaE(d.name)}">${vaE(d.name)}</span>
     <span class="sz">${Math.max(1, Math.round(d.text.length / 1000))}k characters</span>
-    <select data-id="${d.id}" aria-label="Type of ${vaE(d.name)}"><option value="plms"${d.kind === 'plms' ? ' selected' : ''}>Licence record</option><option value="support"${d.kind === 'support' ? ' selected' : ''}>Corporate profile</option></select>
+    <select data-id="${d.id}" aria-label="Type of ${vaE(d.name)}"><option value="plms"${d.kind === 'plms' ? ' selected' : ''}>Licence record</option><option value="support"${d.kind === 'support' ? ' selected' : ''}>Corporate profile</option><option value="awards"${d.kind === 'awards' ? ' selected' : ''}>Contract awards (PO export)</option></select>
     <button type="button" class="va-x" data-rm="${d.id}" aria-label="Remove ${vaE(d.name)}"><i class="fa-solid fa-xmark"></i></button></div>`).join('');
   box.querySelectorAll('select').forEach(s => s.onchange = () => { const d = VA.docs.find(x => x.id == s.dataset.id); if (d) { d.kind = s.value; vaRenderFiles(); } });
   box.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { VA.docs = VA.docs.filter(x => x.id != b.dataset.rm); vaRenderFiles(); });
@@ -6082,10 +6272,16 @@ let vaOldTitle = null;
 function vaBeforePrint() {
   const r = vaEl('vaReport'); if (!r || r.style.display === 'none' || !document.getElementById('tab-advisor').classList.contains('active')) return;
   document.documentElement.classList.add('va-print');
-  vaOldTitle = document.title; document.title = 'Vendor report - ' + ((VA.R && VA.R.name) || 'company').replace(/[^\w .&-]+/g, '');
+  vaOldTitle = document.title; document.title = (VA.view === 'vendor' ? 'Tender snapshot - ' : 'Vendor report - ') + ((VA.R && VA.R.name) || 'company').replace(/[^\w .&-]+/g, '');
 }
 function vaAfterPrint() { document.documentElement.classList.remove('va-print'); if (vaOldTitle) { document.title = vaOldTitle; vaOldTitle = null; } }
 function vaPdf() { vaBeforePrint(); window.print(); setTimeout(vaAfterPrint, 1500); }
+function vaView(v) {
+  VA.view = v;
+  document.querySelectorAll('#vaReport [data-vv]').forEach(b => b.classList.toggle('active', b.dataset.vv === v));
+  vaEl('vaPaneFull').classList.toggle('on', v === 'full'); vaEl('vaPaneVendor').classList.toggle('on', v === 'vendor');
+  window.scrollTo({ top: 0 });
+}
 function vaReset() { vaEl('vaReport').style.display = 'none'; document.querySelector('#tab-advisor .va-input').style.display = ''; window.scrollTo({ top: 0, behavior: 'smooth' }); }
 
 /* ── run ── */
@@ -6096,9 +6292,12 @@ async function vaGenerate() {
     const plms = VA.docs.filter(d => d.kind === 'plms'), sup = VA.docs.filter(d => d.kind === 'support');
     const P = plms.length ? vaParseProfile(plms[0].text) : null;
     const S = sup.length ? vaParseSupport(sup.map(d => d.text).join('\n\n')) : null;
+    const awd = VA.docs.filter(d => d.kind === 'awards').map(d => vaParseAwards(d.text)).filter(Boolean);
+    const A = awd.length ? { rows: awd.flatMap(a => a.rows) } : null;
     let tierOk = false;
     if (typeof trLoad === 'function') tierOk = await Promise.race([new Promise(res => trLoad(() => res(true))), new Promise(res => setTimeout(() => res(false), 12000))]);
-    const R = vaAnalyze(P, { today: vaTodayIso(), acp: data, tier: tierOk ? TIER_DATA : null, kdem: tierOk ? TR.kdem : {}, support: S, san: sanitizeCopy, scopesFromText: vaScopesFromText });
+    const R = vaAnalyze(P, { today: vaTodayIso(), acp: data, tier: tierOk ? TIER_DATA : null, kdem: tierOk ? TR.kdem : {}, support: S, awards: A, san: sanitizeCopy, scopesFromText: vaScopesFromText });
+    R.chart = vaChartData(R, P, tierOk);
     R.extraPlms = Math.max(0, plms.length - 1);
     VA.R = R; VA.opts = { openOnly: true, fit: 'all', shown: 25 };
     vaRenderReport();
@@ -6115,21 +6314,22 @@ function vaSec(id, title, sub, body) { return `<section class="va-card va-sec" i
 function vaKpi(label, value, sub, color) { return `<div class="kpi"><div class="kpi-label">${label}</div><div class="kpi-value"${color ? ` style="color:${color}"` : ''}>${value}</div><div class="kpi-sub">${sub}</div></div>`; }
 const vaN = n => Number(n).toLocaleString('en-US');
 
+const vaList = arr => arr.length < 2 ? arr.join('') : arr.slice(0, -1).join(', ') + ' and ' + arr[arr.length - 1];
 function vaSummary(R) {
   const L = [], os = R.oppSummary;
   const risks = R.checks.filter(c => c.status === 'risk'), warns = R.checks.filter(c => c.status === 'warn');
-  if (R.readiness == null) L.push('<b>Readiness is not scored</b> because no licence record was supplied. Add it to check compliance, financial standing and expiry dates.');
-  else L.push(`<b>Readiness ${R.readiness}/100.</b> ` + (risks.length ? `${vaPlural(risks.length, 'item')} need action now: ${risks.slice(0, 3).map(c => vaT(c.label.toLowerCase())).join('; ')}.` : warns.length ? `No blocking issues; ${vaPlural(warns.length, 'item')} to tidy up.` : 'No compliance issues were found in the documents.'));
-  L.push(`<b>${vaN(os.open)} open tenders match</b> the capabilities found, of which ${vaN(os.strong)} are strong fits and ${vaN(os.actNow)} are already in bidding or pre-tender.` + (R.oppSummary.withRel ? ` ${vaN(os.withRel)} sit in departments the company has already worked for.` : ''));
+  if (R.readiness == null) L.push('There is no readiness score because no licence record came with this. Add one and the report can check compliance, finances and expiry dates.');
+  else L.push(`On readiness the company scores ${R.readiness} out of 100. ` + (risks.length ? `${risks.length === 1 ? 'One thing needs' : risks.length + ' things need'} sorting out now: ${vaList(risks.slice(0, 3).map(c => vaT(c.label.toLowerCase())))}.` : warns.length ? `Nothing is blocking, but ${vaPlural(warns.length, 'item')} should be tidied up.` : 'The documents show no compliance problems.'));
+  L.push(`About ${vaN(os.open)} open tenders fit what they do, and ${vaN(os.strong)} of those are a close match. ${vaN(os.actNow)} are already in bidding or pre-tender, so the clock is running on them.` + (os.withRel ? ` ${vaN(os.withRel)} sit with buyers the company has already worked for.` : ''));
   const core = R.caps.filter(c => c.cls === 'ok').sort((a, b) => b.own - a.own).slice(0, 3);
-  if (core.length) L.push(`<b>Strongest, best-evidenced capabilities:</b> ${core.map(c => vaT(c.label.toLowerCase()) + ` (${c.own} projects, ${vaN(c.market)} open tenders)`).join('; ')}.`);
+  if (core.length) L.push(`They are strongest where the proof runs deepest: ${vaList(core.map(c => vaT(c.label.toLowerCase()) + ` (${c.own} projects)`))}.`);
   const gaps = R.caps.filter(c => c.cls === 'warn' || c.cls === 'info').sort((a, b) => b.market - a.market).slice(0, 3);
-  if (gaps.length) L.push(`<b>Evidence to build:</b> ${gaps.map(c => vaT(c.label.toLowerCase()) + ` (${vaT(c.verdict.toLowerCase())})`).join('; ')}.`);
+  if (gaps.length) L.push(`A few areas have little proof behind them yet: ${vaList(gaps.map(c => vaT(c.label.toLowerCase())))}.`);
   const g = [];
   if (R.tier && R.tier.t1[0]) g.push(`the “${vaT(R.tier.t1[0].name)}” Tier 1 pathway`);
-  if (R.gaps.filter(x => x.adjacent.length)[0]) g.push(`adjacent scopes such as ${vaT(R.gaps.filter(x => x.adjacent.length)[0].scope)}`);
+  if (R.gaps.filter(x => x.adjacent.length)[0]) g.push(`nearby scopes such as ${vaT(R.gaps.filter(x => x.adjacent.length)[0].scope)}`);
   if (R.other && R.other.mof) g.push('government work through the Ministry of Finance registration');
-  if (g.length) L.push(`<b>Growth routes:</b> ${g.join('; ')}.`);
+  if (g.length) L.push(`For growth, the clearest routes are ${vaList(g)}.`);
   return '<ul class="va-bul">' + L.map(x => `<li>${x}</li>`).join('') + '</ul>';
 }
 function vaPlural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
@@ -6156,6 +6356,7 @@ function vaRenderReport() {
   h += vaSec('va-summary', 'Summary', '', vaSummary(R));
   if (nowActs.length) h += `<section class="va-card va-urgent"><h3><i class="fa-solid fa-triangle-exclamation"></i> Do first (next 30 days)</h3><ol class="va-bul">${nowActs.slice(0, 5).map(a => `<li>${vaT(a.title)}<div class="va-why">${vaT(a.why)}</div></li>`).join('')}</ol></section>`;
   h += vaSec('va-ready', 'Readiness and compliance', 'What evaluators and the licence system check first.', vaReadyHtml(R));
+  h += vaSec('va-where', 'Where the company sits', 'Readiness and market reach, and the registered codes against all others.', vaWhereHtml(R));
   h += vaSec('va-opps', 'Upcoming tenders that fit', 'Activities from the Annual Contract Plan that are still open to new bidders (pre-award, not yet in evaluation, not on hold), scored against the capabilities, evidence and relationships found.', vaOppsShell(R));
   h += vaSec('va-caps', 'Capability map', 'Registered scopes, documented evidence, and how much open demand there is for each.', vaCapsHtml(R));
   h += vaSec('va-swec', 'SWEC strategy', 'How the registered codes sit in the tiering register, and where a move up or sideways is realistic.', R.tier ? vaTierHtml(R) : '<p class="va-muted">The tiering register could not be loaded, or no licence record was supplied, so this section is skipped.</p>');
@@ -6164,9 +6365,26 @@ function vaRenderReport() {
   if (R.other.cidb || R.other.mof) h += vaSec('va-other', 'Other markets the registrations open', '', vaOtherHtml(R));
   h += vaSec('va-plan', 'Action plan', 'Ordered by when the action should be finished.', vaPlanHtml(R));
   h += vaSec('va-basis', 'Basis of this report', '', vaBasisHtml(R));
-  root.innerHTML = h;
+  root.innerHTML = `<div class="va-switch no-print" role="tablist"><button type="button" class="filter-btn active" data-vv="full" role="tab">Full report</button><button type="button" class="filter-btn" data-vv="vendor" role="tab">Vendor copy</button><span class="va-muted">The vendor copy is short, uses ranges and names no scopes, so it is safe to share.</span></div><div class="va-pane on" id="vaPaneFull">${h}</div><div class="va-pane" id="vaPaneVendor">${vaVendorHtml(R)}</div>`;
+  VA.view = 'full';
+  root.querySelectorAll('[data-vv]').forEach(b => b.onclick = () => vaView(b.dataset.vv));
   vaRenderOpps();
   if (typeof enhanceTables === 'function') enhanceTables();
+}
+
+function vaVendorHtml(R) {
+  const v = R.vendor, name = vaT(R.name);
+  const when = ['Now', 'Next 3 months', 'Later this year or next'];
+  const todo = when.map(w => { const it = v.todo.filter(t => t.when === w); return it.length ? `<div class="va-vwhen">${w}</div><ol class="va-vlist">${it.map(t => `<li>${vaT(t.text)}</li>`).join('')}</ol>` : ''; }).join('');
+  const word = v.readiness == null ? '' : v.readiness >= 80 ? 'in good shape' : v.readiness >= 60 ? 'fair' : 'needs work';
+  return `<div class="va-head"><div><div class="va-eyebrow">Tender readiness assessment</div><h2>${name}</h2>
+    <div class="va-sub">An evaluator's note, prepared ${vaFmtDate(R.today)} from the documents you sent us. It\'s a guide, not a promise.</div></div>
+    <div class="va-tools no-print"><button type="button" class="filter-btn active" onclick="vaPdf()"><i class="fa-solid fa-file-pdf"></i>&nbsp; Download PDF</button><button type="button" class="filter-btn" onclick="vaReset()"><i class="fa-solid fa-rotate-left"></i>&nbsp; New analysis</button></div></div>
+    <div class="va-kpis">${v.band ? vaKpi('Readiness', v.band + '/100', word) : ''}${vaKpi('You can go for now', v.ranges.good, 'open tenders that fit')}${vaKpi('Very close fit', v.ranges.close, 'suit you especially well')}${vaKpi('Already moving', v.ranges.soon, 'in bidding or pre-tender')}${vaKpi('Within reach next', v.ranges.more, 'after a few fixes')}${vaKpi('Items to sort', v.items, v.itemsNow + ' due now')}</div>
+    <section class="va-card"><h3>Potential contracts, by timing</h3><div class="va-kpis">${vaKpi('Short term', v.horizon.short, 'buyer targets within about 3 months')}${vaKpi('Mid term', v.horizon.mid, 'about 3 to 9 months out')}${vaKpi('Long term', v.horizon.long, 'more than 9 months out, or no date yet')}</div><p class="va-muted">Together about ${v.horizon.total} open tenders that fit now or could once the items below are sorted. Timing follows the buyer's own target dates, which often move.</p></section>
+    <section class="va-card"><h3>Our read</h3><ul class="va-bul">${v.read.map(x => `<li>${vaT(x)}</li>`).join('')}</ul></section>
+    <section class="va-card"><h3>What we'd want sorted first</h3>${todo || '<p class="va-muted">Nothing urgent came up.</p>'}</section>
+    <p class="va-vnote">Numbers are ranges on purpose. They count open tenders in the current plan that match what\'s in your documents. Contract values aren\'t included, and a good fit isn\'t an award. Check each tender\'s own requirements before you bid.</p>`;
 }
 
 function vaReadyHtml(R) {
@@ -6257,6 +6475,14 @@ function vaTrackHtml(R) {
   if (t.counterparties.length && !s) L.push(`<li><b>Most-named counterparties:</b> ${t.counterparties.map(c => vaT(c.name) + ' (' + c.n + ')').join(', ')}.</li>`);
   if (t.sites.length) L.push(`<li><b>Where the work was done:</b> ${t.sites.slice(0, 5).map(x => vaT(x[0])).join(', ')}.</li>`);
   if (R.relationships.length) L.push(`<li><b>Buying departments already known to the company:</b> ${R.relationships.map(vaT).join(', ')}.</li>`);
+  if (R.awards) {
+    const a = R.awards;
+    if (!a.n) L.push('<li><b>Contract awards (purchase-order export):</b> none of the rows in the export match this company.</li>');
+    else {
+      const ys = Object.keys(a.byYear).map(Number).filter(Boolean).sort(), last = ys[ys.length - 1];
+      L.push(`<li><b>Contract awards (purchase-order export):</b> ${vaPlural(a.n, 'purchase order')} worth RM ${vaN(Math.round(a.total))} in total, ${ys.map(y => a.byYear[y].n + ' in ' + y + ' (RM ' + vaN(Math.round(a.byYear[y].v)) + ')').join('; ')}, under ${vaPlural(a.contracts.length || 1, 'contract')} from ${a.opus.map(o => vaT(o[0])).join(', ') || 'the buyer'}. Nothing is on file for ${ys[0] > 2021 ? '2021 to ' + (ys[0] - 1) : 'earlier years'}, so ${last} is the first year of direct awards on record. A new buying relationship like this is a good base to build on.</li>`);
+    }
+  }
   const maxY = Math.max(1, ...t.byYear.map(y => y[1]));
   const yr = t.byYear.length ? `<div class="va-years" role="img" aria-label="Projects per year">${t.byYear.map(([y, n]) => `<div class="va-yr"><div class="va-yr-bar" style="height:${Math.max(4, n / maxY * 60)}px"></div><b>${n}</b><span>${y}</span></div>`).join('')}</div>` : '';
   return `<ul class="va-bul">${L.join('') || '<li class="va-muted">No project data was found.</li>'}</ul>${yr}`;
