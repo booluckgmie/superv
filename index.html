@@ -746,6 +746,14 @@
   .va-switch { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
   .va-pane { display: none; } .va-pane.on { display: block; }
   .va-vgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin: 6px 0 16px; }
+  .va-chartblock { margin-bottom: 18px; } .va-chartblock h4 { margin: 4px 0 8px; }
+  .va-qsvg { width: 100%; max-width: 820px; height: auto; display: block; font-family: inherit; }
+  .va-qsvg .qb { fill: var(--surface); stroke: var(--border2); stroke-width: 1.5; } .va-qsvg .qg { fill: color-mix(in srgb, var(--accent) 14%, transparent); }
+  .va-qsvg .ql { stroke: var(--text3, #6b7280); stroke-width: 1.2; stroke-dasharray: 5 5; }
+  .va-qsvg .qt { font-size: 13px; font-weight: 600; fill: var(--text2, #4b5563); } .va-qsvg .qa { font-size: 12px; fill: var(--text2, #4b5563); } .va-qsvg .qx { font-size: 13px; font-weight: 600; fill: var(--text, #111); }
+  .va-qsvg .qd { fill: var(--accent); } .va-qsvg .qh { fill: var(--accent); opacity: .2; } .va-qsvg .qy { font-size: 14px; font-weight: 700; fill: var(--accent); }
+  .va-qsvg .qo { fill: #9ca3af; opacity: .6; } .va-qsvg .qm { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+  .va-key { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin: 0 5px 0 8px; vertical-align: -1px; } .va-key.m { background: var(--accent); } .va-key.o { background: #9ca3af; }
   .va-vbox { background: var(--surface); border: 1px solid var(--border2); border-radius: 12px; padding: 16px; }
   .va-vbox.lead { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--surface)); grid-column: 1 / -1; }
   .va-vlabel { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; color: var(--text3); }
@@ -5609,6 +5617,70 @@ function vaSpan(days) {
 }
 function vaFmtDate(iso) { if (!iso) return '–'; const [y, m, d] = iso.split('-'); return +d + ' ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+m - 1] + ' ' + y; }
 function vaRM(n) { return n == null ? '–' : 'RM ' + Math.round(n).toLocaleString('en-US'); }
+
+/* ───────── where the company sits (charts) ───────── */
+function vaChartData(R, P, tierOk) {
+  const out = { readiness: R.readiness, pot: 0, mkt: 0, codes: null };
+  const v = R.vendor && R.vendor.horizon && R.vendor.horizon.raw;
+  out.pot = v ? v.short + v.mid + v.long : 0;
+  out.mkt = data.filter(a => /Pre-Award/i.test(a.awardStage || '') && !VA_CLOSED_STAGES.has(a.stage) && a.stageStatus !== 'On hold' && VA_OPEN_TYPES.has(a.tenderType)).length;
+  out.reach = out.mkt ? out.pot / out.mkt * 100 : 0;
+  if (tierOk && P && P.swec) {
+    const map = vaTierMap(P, TIER_DATA), mine = new Set();
+    map.forEach(m => m.entries.forEach(e => mine.add(e.c)));
+    out.mapped = map.filter(m => m.entries.length).length; out.tot = map.length;
+    out.codes = TIER_DATA.swec.map(x => ({ c: x.c, s: x.s25 || 0, n: (TR.kdem[x.c] || {}).n || 0, mine: mine.has(x.c) }));
+  }
+  return out;
+}
+function vaQuadrantSvg(C) {
+  const W = 760, H = 460, L = 86, T = 14, B = 56, Rg = 14, pw = W - L - Rg, ph = H - T - B;
+  const rx = v => L + v / 100 * pw, ry = v => T + ph - Math.min(v, 30) / 30 * ph;
+  const cx = rx(C.readiness), cy = ry(C.reach);
+  let q = `<svg class="va-qsvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Readiness against share of open tenders that suit the company">`;
+  q += `<rect class="qb" x="${L}" y="${T}" width="${pw}" height="${ph}"/><rect class="qg" x="${rx(70)}" y="${T}" width="${rx(100) - rx(70)}" height="${ry(10) - T}"/>`;
+  q += `<line class="ql" x1="${rx(70)}" y1="${T}" x2="${rx(70)}" y2="${T + ph}"/><line class="ql" x1="${L}" y1="${ry(10)}" x2="${L + pw}" y2="${ry(10)}"/>`;
+  const lb = (x, y, t, a) => `<text class="qt" x="${x}" y="${y}" text-anchor="${a || 'start'}">${t}</text>`;
+  q += lb(L + 12, T + 26, 'Fix the paperwork, then bid') + lb(L + pw - 12, T + 26, 'Ready to bid', 'end') + lb(L + 12, T + ph - 12, 'Build up first') + lb(L + pw - 12, T + ph - 12, 'Ready, widen your reach', 'end');
+  q += `<circle class="qh" cx="${cx}" cy="${cy}" r="20"/><circle class="qd" cx="${cx}" cy="${cy}" r="10"/>`;
+  q += `<text class="qy" x="${cx + (C.readiness > 55 ? -26 : 26)}" y="${cy + 6}" text-anchor="${C.readiness > 55 ? 'end' : 'start'}">This company</text>`;
+  [0, 25, 50, 75, 100].forEach(v => q += `<text class="qa" x="${rx(v)}" y="${T + ph + 22}" text-anchor="middle">${v}</text>`);
+  [0, 10, 20, 30].forEach(v => q += `<text class="qa" x="${L - 8}" y="${ry(v) + 5}" text-anchor="end">${v}%</text>`);
+  q += `<text class="qx" x="${L + pw / 2}" y="${H - 8}" text-anchor="middle">Readiness score (out of 100)</text><text class="qx" transform="translate(16 ${T + ph / 2}) rotate(-90)" text-anchor="middle">Share of open tenders that suit the company</text></svg>`;
+  return q;
+}
+function vaLandscapeSvg(C) {
+  const W = 820, H = 470, L = 80, T = 14, B = 56, Rg = 14, pw = W - L - Rg, ph = H - T - B;
+  const lmin = Math.log10(0.1), lmax = Math.log10(3000), dmax = Math.sqrt(22);
+  const sx = v => L + (Math.log10(Math.max(v, 0.1)) - lmin) / (lmax - lmin) * pw;
+  const sy = n => T + ph - (n <= 0 ? 0.04 : 0.1 + Math.sqrt(n) / dmax * 0.88) * ph;
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const jy = n => n <= 0 ? (rnd() - .5) * 26 : 0;
+  const xt = sx(40), yt = sy(3);
+  let s = `<svg class="va-qsvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="All SWEC codes by market spend and upcoming activity, with the company's codes highlighted">`;
+  s += `<rect class="qb" x="${L}" y="${T}" width="${pw}" height="${ph}"/><rect class="qg" x="${xt}" y="${T}" width="${L + pw - xt}" height="${yt - T}"/>`;
+  s += `<line class="ql" x1="${xt}" y1="${T}" x2="${xt}" y2="${T + ph}"/><line class="ql" x1="${L}" y1="${yt}" x2="${L + pw}" y2="${yt}"/>`;
+  const lb = (x, y, t, a) => `<text class="qt" x="${x}" y="${y}" text-anchor="${a || 'start'}">${t}</text>`;
+  s += lb(L + 10, T + 24, 'Active, smaller spend') + lb(L + pw - 10, T + 24, 'Big spend and active', 'end') + lb(L + 10, T + ph - 50, 'Niche') + lb(L + pw - 10, T + ph - 50, 'Big spend, quiet', 'end');
+  C.codes.filter(x => !x.mine).forEach(x => { s += `<circle class="qo" cx="${sx(x.s).toFixed(1)}" cy="${(sy(x.n) + jy(x.n)).toFixed(1)}" r="5"/>`; });
+  C.codes.filter(x => x.mine).forEach(x => { s += `<circle class="qm" cx="${sx(x.s).toFixed(1)}" cy="${(sy(x.n) + jy(x.n)).toFixed(1)}" r="8"><title>${vaT(x.c)}: RM ${Math.round(x.s)}m last year, ${Math.round(x.n * 10) / 10} upcoming activities</title></circle>`; });
+  [0.1, 1, 10, 100, 1000].forEach(v => s += `<text class="qa" x="${sx(v)}" y="${T + ph + 22}" text-anchor="middle">${v}</text>`);
+  [0, 1, 4, 9, 16].forEach(v => s += `<text class="qa" x="${L - 8}" y="${sy(v) + 5}" text-anchor="end">${v}</text>`);
+  s += `<text class="qx" x="${L + pw / 2}" y="${H - 8}" text-anchor="middle">Market spend last year (RM million, log scale)</text><text class="qx" transform="translate(16 ${T + ph / 2}) rotate(-90)" text-anchor="middle">Upcoming activities, 2026 to 2028</text></svg>`;
+  return s;
+}
+function vaWhereHtml(R) {
+  const C = R.chart; if (!C) return '';
+  let h = '';
+  if (C.readiness != null) {
+    h += `<div class="va-chartblock"><h4>Readiness against market reach</h4>${vaQuadrantSvg(C)}<p class="va-muted">Readiness ${C.readiness} out of 100; about ${Math.round(C.reach)}% of the ${vaN(C.mkt)} open tenders suit the company now or soon (${vaN(C.pot)}). Dashed lines are rules of thumb: 70 for readiness and 10% for reach. The ready zone is shaded.</p></div>`;
+  }
+  if (C.codes) {
+    const mine = C.codes.filter(x => x.mine), big = mine.filter(x => x.s >= 40 && x.n >= 3).length;
+    h += `<div class="va-chartblock"><h4>Registered codes against the whole register</h4>${vaLandscapeSvg(C)}<p class="va-muted"><span class="va-key m"></span>The company's codes (${mine.length}) <span class="va-key o"></span>All other codes (${C.codes.length - mine.length}). ${big} of ${mine.length} sit in the big-spend, active corner (spend of RM 40m or more, three or more upcoming activities). Upcoming activity comes from the Sabah outlook only, so codes at zero have no planned Sabah activity, which is not the same as no demand elsewhere. ${C.mapped} of ${C.tot} registered codes matched the register. Hover a dot for its code name.</p></div>`;
+  }
+  return h || '<p class="va-muted">Charts need a licence record (for the score) and the tiering register (for the codes).</p>';
+}
 function vaPlural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
 function vaTgtIso(t) { const m = /(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(t || ''); return m ? m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : null; }
 function vaAddMonths(iso, n) { const [y, m, d] = iso.split('-').map(Number); const t = new Date(Date.UTC(y, m - 1 + n, d)); return t.toISOString().slice(0, 10); }
@@ -5794,6 +5866,9 @@ function vaAnalyze(P, ctx) {
     if (/PLISB|LUBRICANT/.test(t)) rel.add('PLISB');
     if (/NPOMP/.test(t)) rel.add('NPOMP');
   });
+  R.awards = vaAwardsSummary(ctx.awards, P);
+  if (R.awards) R.awards.rows.forEach(r => { const t = (r.opu || '').toUpperCase();
+    if (/\bPDB\b|DAGANGAN/.test(t)) rel.add('PDB'); if (/PRPC|PREFCHEM|PENGERANG/.test(t)) rel.add('PRPC'); if (/PCMSB|METHANOL/.test(t)) rel.add('PCMSB'); if (/PLISB|LUBRICANT/.test(t)) rel.add('PLISB'); });
   const relDisp = [...rel].map(k => [k, san(k)]);
   const stageBoost = { 'Bidding': 8, 'Pre-Tendering': 7, 'Tender Plan Approval': 7, 'Strategy Development': 5, 'Initiated with Team': 5, 'Yet to Initiate': 4, 'In progress': 3 };
   const all = [], tagOpen = {};
@@ -5963,6 +6038,7 @@ function vaVendorView(R) {
   read.push('We found roughly ' + vaRange(good.length) + ' open tenders that suit what you do today, and ' + vaRange(close.length) + ' of them suit you especially well. Roughly ' + vaRange(soon.length) + ' are already in bidding or pre-tender, so those need a quick decision.');
   read.push('Another ' + vaRange(more) + ' could come within reach once the items below are done and you widen what you are registered for.');
   if (st.length) read.push('In your favour: ' + (st.length < 2 ? st[0] : st.slice(0, 5).slice(0, -1).join(', ') + ' and ' + st.slice(0, 5).slice(-1)[0]) + '.');
+  if (R.awards && R.awards.n) { const ys = Object.keys(R.awards.byYear).map(Number).filter(Boolean).sort(); read.push('The purchase-order record shows your first direct orders from the group in ' + ys[0] + ' (' + (R.awards.n === 1 ? 'one order' : R.awards.n + ' orders') + '), which gives you a buyer relationship to build on.'); }
   if (sup && sup.directShare <= 40) read.push('Most of your listed work came through other contractors. A few direct awards would strengthen your own record.');
   return { read: read.map(x => x.replace(/ are /g, ' are ').replace(/\bwe have\b/g, 'we\'ve').replace(/\byou are\b/g, 'you\'re').replace(/\bis holding\b/g, 'is holding').replace(/\bwhat is\b/gi, m => m[0] === 'W' ? 'What\'s' : 'what\'s')), itemsNow: todo.filter(t => t.when === NOW).length, items: todo.length, good: good.length, close: close.length, soon: soon.length, more, readiness: R.readiness, band: vaBand(R.readiness),
     ranges: { good: vaRange(good.length), close: vaRange(close.length), soon: vaRange(soon.length), more: vaRange(more) }, horizon: { short: vaRange(hz.short), mid: vaRange(hz.mid), long: vaRange(hz.long), raw: hz, total: vaRange(pot.length) }, todo: todo.slice(0, 7) };
@@ -6096,7 +6172,40 @@ function vaScopesFromText(title, code) {
 }
 
 /* ── input handling ── */
-function vaClassify(t) { return (/SWEC|Scope of Works/i.test(t) && /Company Record Status|Registration Number|Company Details|Company Name\s*:/i.test(t)) ? 'plms' : 'support'; }
+
+/* ── contract awards (purchase-order export, tab separated) ── */
+function vaParseAwards(raw) {
+  const lines = String(raw || '').split(/\r?\n/).filter(l => l.trim());
+  const hi = lines.findIndex(l => /Vendor Name/i.test(l) && /\t/.test(l));
+  if (hi < 0) return null;
+  const head = lines[hi].split('\t').map(x => x.trim().toLowerCase());
+  const ix = re => head.findIndex(h => re.test(h));
+  const c = { vendor: ix(/^vendor name/), reg: ix(/registration/), opu: ix(/^opu/), date: ix(/document_date|creation_date/), yr: ix(/submission_year/), amt: ix(/equivalentinmyr|amount/), ctr: ix(/smart_contract/), typ: ix(/material_service_type/), sw: ix(/po_swec|material_service_swec/), po: ix(/purchasing_no/) };
+  const MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+  const rows = [];
+  lines.slice(hi + 1).forEach(l => {
+    const f = l.split('\t').map(x => x.trim()); if (f.length < 5) return;
+    const g = i => i >= 0 ? f[i] : '';
+    const dm = /(\d{1,2})\s+([A-Za-z]{3})\w*\s+(\d{4})/.exec(g(c.date));
+    const year = dm ? +dm[3] : (+g(c.yr) || null);
+    const amt = parseFloat(String(g(c.amt)).replace(/[^0-9.\-]/g, ''));
+    rows.push({ vendor: g(c.vendor), reg: g(c.reg), opu: g(c.opu), year, month: dm ? MON[dm[2].toLowerCase()] : null, amt: isNaN(amt) ? 0 : amt, contract: g(c.ctr), type: g(c.typ), swec: g(c.sw), po: g(c.po) });
+  });
+  return rows.length ? { rows } : null;
+}
+function vaAwardsSummary(A, P) {
+  if (!A) return null;
+  const nm = x => String(x || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const mine = A.rows.filter(r => (P.regNo && r.reg && nm(r.reg) === nm(P.regNo)) || (P.name && r.vendor && nm(r.vendor) === nm(P.name)) || (!P.name && !P.regNo));
+  const rows = mine.length ? mine : [];
+  if (!rows.length) return { n: 0, rows: [] };
+  const byYear = {}; rows.forEach(r => { const y = r.year || 0; (byYear[y] ||= { n: 0, v: 0 }).n++; byYear[y].v += r.amt; });
+  const opus = {}; rows.forEach(r => { if (r.opu) opus[r.opu] = (opus[r.opu] || 0) + 1; });
+  return { n: rows.length, total: rows.reduce((a, r) => a + r.amt, 0), byYear, opus: Object.entries(opus).sort((a, b) => b[1] - a[1]),
+    contracts: [...new Set(rows.map(r => r.contract).filter(Boolean))], swecs: [...new Set(rows.map(r => r.swec).filter(Boolean))],
+    types: [...new Set(rows.map(r => r.type).filter(Boolean))], rows };
+}
+function vaClassify(t) { if (/PO_SWEC_Code|EquivalentInMYR|Purchasing_No/i.test(t) && /Vendor Name/i.test(t)) return 'awards'; return (/SWEC|Scope of Works/i.test(t) && /Company Record Status|Registration Number|Company Details|Company Name\s*:/i.test(t)) ? 'plms' : 'support'; }
 function vaMsg(text, isErr) { const e = vaEl('vaMsg'); if (!e) return; e.textContent = text || ''; e.classList.toggle('err', !!isErr); }
 function vaLoadPdfJs() {
   return new Promise((res, rej) => {
@@ -6136,10 +6245,10 @@ function vaAddDoc(name, text) {
 }
 function vaRenderFiles() {
   const box = vaEl('vaFiles'); if (!box) return;
-  box.innerHTML = VA.docs.map(d => `<div class="va-file"><i class="fa-solid ${d.kind === 'plms' ? 'fa-file-contract' : 'fa-file-lines'}" aria-hidden="true"></i>
+  box.innerHTML = VA.docs.map(d => `<div class="va-file"><i class="fa-solid ${d.kind === 'plms' ? 'fa-file-contract' : d.kind === 'awards' ? 'fa-receipt' : 'fa-file-lines'}" aria-hidden="true"></i>
     <span class="nm" title="${vaE(d.name)}">${vaE(d.name)}</span>
     <span class="sz">${Math.max(1, Math.round(d.text.length / 1000))}k characters</span>
-    <select data-id="${d.id}" aria-label="Type of ${vaE(d.name)}"><option value="plms"${d.kind === 'plms' ? ' selected' : ''}>Licence record</option><option value="support"${d.kind === 'support' ? ' selected' : ''}>Corporate profile</option></select>
+    <select data-id="${d.id}" aria-label="Type of ${vaE(d.name)}"><option value="plms"${d.kind === 'plms' ? ' selected' : ''}>Licence record</option><option value="support"${d.kind === 'support' ? ' selected' : ''}>Corporate profile</option><option value="awards"${d.kind === 'awards' ? ' selected' : ''}>Contract awards (PO export)</option></select>
     <button type="button" class="va-x" data-rm="${d.id}" aria-label="Remove ${vaE(d.name)}"><i class="fa-solid fa-xmark"></i></button></div>`).join('');
   box.querySelectorAll('select').forEach(s => s.onchange = () => { const d = VA.docs.find(x => x.id == s.dataset.id); if (d) { d.kind = s.value; vaRenderFiles(); } });
   box.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { VA.docs = VA.docs.filter(x => x.id != b.dataset.rm); vaRenderFiles(); });
@@ -6183,9 +6292,12 @@ async function vaGenerate() {
     const plms = VA.docs.filter(d => d.kind === 'plms'), sup = VA.docs.filter(d => d.kind === 'support');
     const P = plms.length ? vaParseProfile(plms[0].text) : null;
     const S = sup.length ? vaParseSupport(sup.map(d => d.text).join('\n\n')) : null;
+    const awd = VA.docs.filter(d => d.kind === 'awards').map(d => vaParseAwards(d.text)).filter(Boolean);
+    const A = awd.length ? { rows: awd.flatMap(a => a.rows) } : null;
     let tierOk = false;
     if (typeof trLoad === 'function') tierOk = await Promise.race([new Promise(res => trLoad(() => res(true))), new Promise(res => setTimeout(() => res(false), 12000))]);
-    const R = vaAnalyze(P, { today: vaTodayIso(), acp: data, tier: tierOk ? TIER_DATA : null, kdem: tierOk ? TR.kdem : {}, support: S, san: sanitizeCopy, scopesFromText: vaScopesFromText });
+    const R = vaAnalyze(P, { today: vaTodayIso(), acp: data, tier: tierOk ? TIER_DATA : null, kdem: tierOk ? TR.kdem : {}, support: S, awards: A, san: sanitizeCopy, scopesFromText: vaScopesFromText });
+    R.chart = vaChartData(R, P, tierOk);
     R.extraPlms = Math.max(0, plms.length - 1);
     VA.R = R; VA.opts = { openOnly: true, fit: 'all', shown: 25 };
     vaRenderReport();
@@ -6244,6 +6356,7 @@ function vaRenderReport() {
   h += vaSec('va-summary', 'Summary', '', vaSummary(R));
   if (nowActs.length) h += `<section class="va-card va-urgent"><h3><i class="fa-solid fa-triangle-exclamation"></i> Do first (next 30 days)</h3><ol class="va-bul">${nowActs.slice(0, 5).map(a => `<li>${vaT(a.title)}<div class="va-why">${vaT(a.why)}</div></li>`).join('')}</ol></section>`;
   h += vaSec('va-ready', 'Readiness and compliance', 'What evaluators and the licence system check first.', vaReadyHtml(R));
+  h += vaSec('va-where', 'Where the company sits', 'Readiness and market reach, and the registered codes against all others.', vaWhereHtml(R));
   h += vaSec('va-opps', 'Upcoming tenders that fit', 'Activities from the Annual Contract Plan that are still open to new bidders (pre-award, not yet in evaluation, not on hold), scored against the capabilities, evidence and relationships found.', vaOppsShell(R));
   h += vaSec('va-caps', 'Capability map', 'Registered scopes, documented evidence, and how much open demand there is for each.', vaCapsHtml(R));
   h += vaSec('va-swec', 'SWEC strategy', 'How the registered codes sit in the tiering register, and where a move up or sideways is realistic.', R.tier ? vaTierHtml(R) : '<p class="va-muted">The tiering register could not be loaded, or no licence record was supplied, so this section is skipped.</p>');
@@ -6362,6 +6475,14 @@ function vaTrackHtml(R) {
   if (t.counterparties.length && !s) L.push(`<li><b>Most-named counterparties:</b> ${t.counterparties.map(c => vaT(c.name) + ' (' + c.n + ')').join(', ')}.</li>`);
   if (t.sites.length) L.push(`<li><b>Where the work was done:</b> ${t.sites.slice(0, 5).map(x => vaT(x[0])).join(', ')}.</li>`);
   if (R.relationships.length) L.push(`<li><b>Buying departments already known to the company:</b> ${R.relationships.map(vaT).join(', ')}.</li>`);
+  if (R.awards) {
+    const a = R.awards;
+    if (!a.n) L.push('<li><b>Contract awards (purchase-order export):</b> none of the rows in the export match this company.</li>');
+    else {
+      const ys = Object.keys(a.byYear).map(Number).filter(Boolean).sort(), last = ys[ys.length - 1];
+      L.push(`<li><b>Contract awards (purchase-order export):</b> ${vaPlural(a.n, 'purchase order')} worth RM ${vaN(Math.round(a.total))} in total, ${ys.map(y => a.byYear[y].n + ' in ' + y + ' (RM ' + vaN(Math.round(a.byYear[y].v)) + ')').join('; ')}, under ${vaPlural(a.contracts.length || 1, 'contract')} from ${a.opus.map(o => vaT(o[0])).join(', ') || 'the buyer'}. Nothing is on file for ${ys[0] > 2021 ? '2021 to ' + (ys[0] - 1) : 'earlier years'}, so ${last} is the first year of direct awards on record. A new buying relationship like this is a good base to build on.</li>`);
+    }
+  }
   const maxY = Math.max(1, ...t.byYear.map(y => y[1]));
   const yr = t.byYear.length ? `<div class="va-years" role="img" aria-label="Projects per year">${t.byYear.map(([y, n]) => `<div class="va-yr"><div class="va-yr-bar" style="height:${Math.max(4, n / maxY * 60)}px"></div><b>${n}</b><span>${y}</span></div>`).join('')}</div>` : '';
   return `<ul class="va-bul">${L.join('') || '<li class="va-muted">No project data was found.</li>'}</ul>${yr}`;
