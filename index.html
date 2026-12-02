@@ -685,6 +685,29 @@
   .va-priv { font-size: 11px; color: var(--text3); margin-top: 12px; }
   .va-report { max-width: 1100px; }
   .va-head { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 16px; }
+
+  /* ── Elevate Nexus Solutions (ENS) template for the Vendor Advisor report ── */
+  #vaReport, #tab-advisor .va-input { --accent: #6a3ddb; --accent2: #8050f0; --accent-solid: #6a3ddb; --ens-aqua: #0e8fa6; --ens-lav: #f3effe; --ens-line: #ddd5f5; }
+  :root[data-theme="dark"] #vaReport, :root[data-theme="dark"] #tab-advisor .va-input { --accent: #a58bff; --accent2: #b9a4ff; --accent-solid: #6a3ddb; --ens-aqua: #3cc3da; --ens-lav: #241a5a; --ens-line: #3a2f7a; }
+  #vaReport { position: relative; isolation: isolate; }
+  #vaReport::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: .35; background: url(ens/ens-waves-violet.png) right top / 100% auto no-repeat; }
+  :root[data-theme="dark"] #vaReport::before { background-image: url(ens/ens-waves-light.png); opacity: .5; }
+  #vaReport .va-head { position: relative; overflow: hidden; border-radius: 14px; padding: 22px 24px; margin-bottom: 18px; color: #fff;
+    background: url(ens/ens-waves-light.png) right center / cover no-repeat, linear-gradient(135deg, #2b1a7a 0%, #4b2bb8 60%, #6a3ddb 100%);
+    -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  #vaReport .va-head h2 { color: #fff; }
+  #vaReport .va-head .va-eyebrow { color: #9fe8f5; }
+  #vaReport .va-head .va-sub { color: #d9cfff; }
+  #vaReport .va-head .va-chip { background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.3); color: #fff; }
+  #vaReport .va-head .filter-btn { background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.4); color: #fff; }
+  #vaReport .va-head .filter-btn.active { background: #fff; color: #2b1a7a; border-color: #fff; }
+  .va-ens-logo { display: block; width: 150px; height: auto; margin: 0 0 12px; }
+  #vaReport .va-card { border-color: var(--ens-line); }
+  #vaReport .va-card h3 { color: var(--accent); }
+  #vaReport .va-sec > h3::after { content: ""; display: block; width: 36px; height: 3px; border-radius: 2px; margin-top: 6px; background: var(--ens-aqua); }
+  #vaReport .kpi { border-color: var(--ens-line); }
+  #vaReport .kpi-value { color: var(--accent); }
+  #vaReport .va-switch .filter-btn.active { background: var(--accent-solid); border-color: var(--accent-solid); color: #fff; }
   .va-eyebrow { font-size: 11px; text-transform: uppercase; letter-spacing: .8px; color: var(--accent); font-weight: 700; }
   .va-head h2 { font-size: 24px; line-height: 1.2; margin: 2px 0 8px; letter-spacing: -.3px; }
   .va-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
@@ -769,6 +792,8 @@
   @media print {
     html[data-theme].va-print, html.va-print { --bg:#fff; --surface:#fff; --surface2:#f3f5f7; --border:#dde3ea; --border2:#c9d1db; --text:#111827; --text2:#374151; --text3:#4b5563; --accent:#0f766e; --gold:#b45309; --teal:#0f766e; --red:#b91c1c; color-scheme: light; }
     html.va-print, html.va-print body { background: #fff !important; padding: 0 !important; }
+    html[data-theme].va-print #vaReport { --accent: #6a3ddb; --accent2: #8050f0; --accent-solid: #6a3ddb; --ens-aqua: #0e8fa6; --ens-lav: #f3effe; --ens-line: #ddd5f5; }
+    html[data-theme].va-print #vaReport::before { background-image: url(ens/ens-waves-violet.png); opacity: .25; }
     html.va-print *, html.va-print *::before, html.va-print *::after { -webkit-print-color-adjust: exact; print-color-adjust: exact; animation: none !important; transition: none !important; }
     html.va-print body > *:not(#tab-advisor) { display: none !important; }
     html.va-print #tab-advisor { display: block !important; }
@@ -6347,7 +6372,7 @@ function vaRenderReport() {
   const score = R.readiness;
   const scoreCol = score == null ? 'var(--text3)' : score >= 80 ? '#059669' : score >= 60 ? '#d97706' : '#dc2626';
 
-  let h = `<div class="va-head"><div><div class="va-eyebrow">Vendor development report</div><h2>${vaT(R.name)}</h2>
+  let h = `<div class="va-head"><div><img class="va-ens-logo" src="ens/ens-logo-light.png" alt="Elevate Nexus Solutions"><div class="va-eyebrow">Vendor development report</div><h2>${vaT(R.name)}</h2>
     <div class="va-chips">${chips.map(c => `<span class="va-chip">${vaT(c)}</span>`).join('')}</div>
     <div class="va-sub">Prepared ${when} from the ${docs}. Indicative advice based on the documents supplied; it is not an assessment or award decision.</div></div>
     <div class="va-tools no-print"><button type="button" class="filter-btn active" onclick="vaPdf()"><i class="fa-solid fa-file-pdf"></i>&nbsp; Download PDF</button><button type="button" class="filter-btn" onclick="vaReset()"><i class="fa-solid fa-rotate-left"></i>&nbsp; New analysis</button></div></div>`;
@@ -6377,7 +6402,7 @@ function vaVendorHtml(R) {
   const when = ['Now', 'Next 3 months', 'Later this year or next'];
   const todo = when.map(w => { const it = v.todo.filter(t => t.when === w); return it.length ? `<div class="va-vwhen">${w}</div><ol class="va-vlist">${it.map(t => `<li>${vaT(t.text)}</li>`).join('')}</ol>` : ''; }).join('');
   const word = v.readiness == null ? '' : v.readiness >= 80 ? 'in good shape' : v.readiness >= 60 ? 'fair' : 'needs work';
-  return `<div class="va-head"><div><div class="va-eyebrow">Tender readiness assessment</div><h2>${name}</h2>
+  return `<div class="va-head"><div><img class="va-ens-logo" src="ens/ens-logo-light.png" alt="Elevate Nexus Solutions"><div class="va-eyebrow">Tender readiness assessment</div><h2>${name}</h2>
     <div class="va-sub">An evaluator's note, prepared ${vaFmtDate(R.today)} from the documents you sent us. It\'s a guide, not a promise.</div></div>
     <div class="va-tools no-print"><button type="button" class="filter-btn active" onclick="vaPdf()"><i class="fa-solid fa-file-pdf"></i>&nbsp; Download PDF</button><button type="button" class="filter-btn" onclick="vaReset()"><i class="fa-solid fa-rotate-left"></i>&nbsp; New analysis</button></div></div>
     <div class="va-kpis">${v.band ? vaKpi('Readiness', v.band + '/100', word) : ''}${vaKpi('You can go for now', v.ranges.good, 'open tenders that fit')}${vaKpi('Very close fit', v.ranges.close, 'suit you especially well')}${vaKpi('Already moving', v.ranges.soon, 'in bidding or pre-tender')}${vaKpi('Within reach next', v.ranges.more, 'after a few fixes')}${vaKpi('Items to sort', v.items, v.itemsNow + ' due now')}</div>
